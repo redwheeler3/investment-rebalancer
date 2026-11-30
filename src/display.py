@@ -1152,8 +1152,8 @@ def display_full_report(
         drift_trade_threshold_pct,
         portfolio.external_balances,
     )
-    display_transient_alerts(transient_alerts)
     display_trades(trades)
+    display_transient_alerts(transient_alerts)
     display_currency_conversions(currency_conversions)
     display_external_transfers(portfolio, trades)
     display_redemptions(redemption_reviews)

@@ -1377,6 +1377,10 @@ Currency Conversions, Saven Transfers, and Redemption Eligibility appear after
 Recommended Trades. Review them for funding and reconciliation steps before
 placing orders.
 
+Notices for held transient symbols appear immediately after Recommended Trades,
+above any Currency Conversions table. They also appear when there are no new
+conversion recommendations.
+
 The Redemption Eligibility table appears when the planner recommends a
 redemption or a restriction blocks an overweight or funding sale. This includes
 a restricted position that remains overweight against its ideal target because
