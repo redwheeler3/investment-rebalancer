@@ -80,10 +80,12 @@ def test_reads_account_activity_with_explicit_date_bounds():
 
 
 @pytest.mark.parametrize("recovers", [True, False])
-def test_activity_read_allows_up_to_five_retries(recovers):
+@pytest.mark.parametrize("resource", ["activities", "executions"])
+def test_account_history_reads_allow_up_to_five_retries(recovers, resource):
     client = _client()
+    read = getattr(client, f"get_{resource}")
     gateway_timeout = _response(504, "Gateway Timeout")
-    final = _response(200, "OK", {"activities": []}) if recovers else gateway_timeout
+    final = _response(200, "OK", {resource: []}) if recovers else gateway_timeout
     with (
         patch(
             "src.questrade_client.requests.get",
@@ -93,17 +95,18 @@ def test_activity_read_allows_up_to_five_retries(recovers):
         patch("src.questrade_client.random.uniform", return_value=1.1),
     ):
         if recovers:
-            assert client.get_activities("00012345", "start", "end") == []
+            assert read("00012345", "start", "end") == []
         else:
             with pytest.raises(requests.HTTPError, match="504"):
-                client.get_activities("00012345", "start", "end")
+                read("00012345", "start", "end")
 
     assert get.call_count == 6
     assert [call.args[0] for call in sleep.call_args_list] == pytest.approx(
         [1.1, 2.2, 4.4, 8.8, 17.6]
     )
     assert all(
-        call.kwargs["params"] == {"startTime": "start", "endTime": "end"}
+        call.args[0] == f"https://api.example/v1/accounts/00012345/{resource}"
+        and call.kwargs["params"] == {"startTime": "start", "endTime": "end"}
         for call in get.call_args_list
     )
 
@@ -160,23 +163,83 @@ def test_get_refreshes_auth_once_after_401_and_displays_recovery(capsys):
     assert "refreshing authentication and retrying request (1/1)" in output
 
 
-def test_get_does_not_refresh_auth_twice_after_repeated_401():
+@pytest.mark.parametrize("recovers", [True, False])
+def test_post_refresh_401_shares_extended_retry_policy(recovers, capsys):
     client = _client()
+    unauthorized = _response(401, "Unauthorized", {"code": 1017})
+    gateway_timeout = _response(504, "Gateway Timeout")
+    final = _response(200, "OK", {"value": 42}) if recovers else unauthorized
+
+    def refresh_auth():
+        client.access_token = "replacement-access-token"
+        client.api_server = "https://api02.example/"
 
     with (
-        patch.object(client, "_authenticate") as authenticate,
+        patch.object(client, "_authenticate", side_effect=refresh_auth) as authenticate,
         patch(
             "src.questrade_client.requests.get",
-            side_effect=[
-                _response(401, "Unauthorized"),
-                _response(401, "Unauthorized"),
-            ],
-        ),
-        pytest.raises(requests.HTTPError),
+            side_effect=[unauthorized, unauthorized, gateway_timeout]
+            + [unauthorized] * 3
+            + [final],
+        ) as get,
+        patch("src.questrade_client.time.sleep") as sleep,
+        patch("src.questrade_client.random.uniform", return_value=1.1),
     ):
-        client._get("v1/test")
+        if recovers:
+            assert client.get_balances("00012345") == {"value": 42}
+        else:
+            with pytest.raises(requests.HTTPError, match="401") as error:
+                client.get_balances("00012345")
+            assert error.value.response is unauthorized
+            assert "Questrade code 1017" in error.value.__notes__[0]
 
     authenticate.assert_called_once_with()
+    assert get.call_count == 7
+    assert [call.args[0] for call in sleep.call_args_list] == pytest.approx(
+        [1.1, 2.2, 4.4, 8.8, 17.6]
+    )
+    assert get.call_args_list[0].kwargs["headers"] == {
+        "Authorization": "Bearer first-access-token"
+    }
+    assert all(
+        call.args[0] == "https://api02.example/v1/accounts/00012345/balances"
+        and call.kwargs["headers"]
+        == {"Authorization": "Bearer replacement-access-token"}
+        for call in get.call_args_list[1:]
+    )
+    output = capsys.readouterr().out
+    assert "Questrade code 1017, api02.example/v1/accounts/{id}/balances" in output
+    assert "since refresh" in output
+    assert "replacement-access-token" not in output
+    assert "00012345" not in output
+
+
+def test_post_refresh_401_uses_budget_from_start_of_read():
+    client = _client()
+    unauthorized = _response(401, "Unauthorized")
+    unauthorized.json.side_effect = ValueError("non-JSON response")
+    elapsed = 0
+
+    def slow_refresh():
+        nonlocal elapsed
+        elapsed = 89
+
+    with (
+        patch.object(client, "_authenticate", side_effect=slow_refresh),
+        patch("src.questrade_client.requests.get", return_value=unauthorized) as get,
+        patch("src.questrade_client.time.monotonic", side_effect=lambda: elapsed),
+        patch("src.questrade_client.time.sleep") as sleep,
+        patch("src.questrade_client.random.uniform", return_value=1),
+        pytest.raises(requests.HTTPError, match="401") as error,
+    ):
+        client.get_quote([1])
+
+    assert get.call_count == 2
+    assert (
+        "Questrade code unknown, api.example/v1/markets/quotes"
+        in error.value.__notes__[0]
+    )
+    sleep.assert_not_called()
 
 
 def test_get_retries_transient_http_errors_with_visible_backoff(capsys):

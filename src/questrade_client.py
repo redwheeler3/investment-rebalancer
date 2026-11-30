@@ -5,8 +5,10 @@ Handles OAuth token refresh, account listing, positions, balances, and market qu
 """
 
 import random
+import re
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import requests
 
@@ -19,8 +21,8 @@ from src.state_sync import StateSyncError, preserve_failed_rotation, sync_state
 
 QUESTRADE_AUTH_URL = "https://login.questrade.com/oauth2/token"
 GET_RETRY_DELAYS_SECONDS = (0.5, 1.0)
-ACTIVITY_RETRY_DELAYS_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0)
-ACTIVITY_RETRY_BUDGET_SECONDS = 90
+EXTENDED_GET_RETRY_DELAYS_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0)
+EXTENDED_GET_RETRY_BUDGET_SECONDS = 90
 RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
 
 
@@ -104,8 +106,7 @@ class QuestradeClient:
         endpoint: str,
         params: dict | None = None,
         *,
-        retry_delays: tuple[float, ...] = GET_RETRY_DELAYS_SECONDS,
-        retry_budget_seconds: float | None = None,
+        extended_retry: bool = False,
     ) -> dict:
         """
         Make a GET request to the Questrade API.
@@ -113,18 +114,19 @@ class QuestradeClient:
         Args:
             endpoint: API endpoint path (e.g., "/v1/accounts").
             params: Optional query parameters.
-            retry_delays: Backoff delays after transient failures.
-            retry_budget_seconds: Optional elapsed-time limit for retrying the read.
+            extended_retry: Use the five-retry policy for transient failures.
 
         Returns:
             JSON response as a dictionary.
         """
-        refreshed_auth = False
+        refreshed_at = None
         transient_retries = 0
-        deadline = (
-            time.monotonic() + retry_budget_seconds
-            if retry_budget_seconds is not None
-            else None
+        extended_deadline = time.monotonic() + EXTENDED_GET_RETRY_BUDGET_SECONDS
+        deadline = extended_deadline if extended_retry else None
+        retry_delays = (
+            EXTENDED_GET_RETRY_DELAYS_SECONDS
+            if extended_retry
+            else GET_RETRY_DELAYS_SECONDS
         )
 
         while True:
@@ -142,7 +144,7 @@ class QuestradeClient:
                     params=params,
                     timeout=timeout,
                 )
-                if resp.status_code != 401 or refreshed_auth:
+                if resp.status_code != 401 or refreshed_at is not None:
                     resp.raise_for_status()
                     return resp.json()
             except (
@@ -150,18 +152,26 @@ class QuestradeClient:
                 requests.Timeout,
                 requests.HTTPError,
             ) as error:
-                if transient_retries >= len(retry_delays):
-                    raise
                 if isinstance(error, requests.HTTPError):
                     response = error.response
-                    if (
-                        response is None
-                        or response.status_code not in RETRYABLE_HTTP_STATUSES
-                    ):
+                    if response is None:
                         raise
                     reason = f"HTTP {response.status_code} {response.reason}"
+                    if response.status_code == 401 and refreshed_at is not None:
+                        # Reuse the published token and the retry budget for this read.
+                        retry_delays = EXTENDED_GET_RETRY_DELAYS_SECONDS
+                        deadline = extended_deadline
+                        detail = self._post_refresh_401_detail(
+                            endpoint, response, refreshed_at
+                        )
+                        reason = f"{reason} ({detail})"
+                        error.add_note(detail)
+                    elif response.status_code not in RETRYABLE_HTTP_STATUSES:
+                        raise
                 else:
                     reason = f"{type(error).__name__}: {error}"
+                if transient_retries >= len(retry_delays):
+                    raise
                 delay = retry_delays[transient_retries]
                 if deadline is not None:
                     delay *= random.uniform(0.8, 1.2)
@@ -176,12 +186,27 @@ class QuestradeClient:
                 time.sleep(delay)
                 continue
 
-            refreshed_auth = True
             self._show_retry(
                 "HTTP 401 Unauthorized",
                 "refreshing authentication and retrying request (1/1)",
             )
             self._authenticate()
+            refreshed_at = time.monotonic()
+
+    def _post_refresh_401_detail(
+        self, endpoint: str, response: requests.Response, refreshed_at: float
+    ) -> str:
+        """Describe a rejected read without logging account IDs or credentials."""
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        code = str(payload.get("code")) if isinstance(payload, dict) else ""
+        code = code if re.fullmatch(r"[0-9]{4}", code) else "unknown"
+        route = re.sub(r"^v1/accounts/[^/]+", "v1/accounts/{id}", endpoint)
+        host = urlsplit(self.api_server).hostname
+        elapsed = time.monotonic() - refreshed_at
+        return f"Questrade code {code}, {host}/{route}, {elapsed:.1f}s since refresh"
 
     def _show_retry(self, error: str, action: str) -> None:
         """Display automatic recovery so transient API failures are visible."""
@@ -250,8 +275,7 @@ class QuestradeClient:
         rows = self._get(
             f"v1/accounts/{account_id}/activities",
             params={"startTime": start_time, "endTime": end_time},
-            retry_delays=ACTIVITY_RETRY_DELAYS_SECONDS,
-            retry_budget_seconds=ACTIVITY_RETRY_BUDGET_SECONDS,
+            extended_retry=True,
         )["activities"]
         if not isinstance(rows, list):
             raise ValueError("Invalid account activities response")
@@ -262,6 +286,7 @@ class QuestradeClient:
         rows = self._get(
             f"v1/accounts/{account_id}/executions",
             params={"startTime": start_time, "endTime": end_time},
+            extended_retry=True,
         )["executions"]
         if not isinstance(rows, list):
             raise ValueError("Invalid account executions response")

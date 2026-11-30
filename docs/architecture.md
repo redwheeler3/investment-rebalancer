@@ -421,6 +421,13 @@ same-directory temporary file and atomically replaces the prior file.
 
 Cool detail: Questrade assigns a **different API server URL** each time you authenticate. You can't hardcode the base URL.
 
+A Questrade GET that receives a 401 refreshes authentication once, publishes
+the encrypted replacement, and immediately retries the read. If the read still
+gets a 401, it uses the same retry policy as activity and execution reads with
+the new access token. The policy allows up to five retries with jittered delays
+of roughly 1, 2, 4, 8, and 16 seconds within 90 seconds of the start of the read.
+The same retry count and deadline apply if subsequent failures change status.
+
 ---
 
 ## Stage 3: Portfolio Construction (`portfolio.py` → `fx_rate.py`)
