@@ -81,7 +81,7 @@ def test_reads_account_activity_with_explicit_date_bounds():
 
 @pytest.mark.parametrize("recovers", [True, False])
 @pytest.mark.parametrize("resource", ["activities", "executions"])
-def test_account_history_reads_allow_up_to_five_retries(recovers, resource):
+def test_account_history_reads_allow_up_to_five_retries(recovers, resource, capsys):
     client = _client()
     read = getattr(client, f"get_{resource}")
     gateway_timeout = _response(504, "Gateway Timeout")
@@ -109,9 +109,18 @@ def test_account_history_reads_allow_up_to_five_retries(recovers, resource):
         and call.kwargs["params"] == {"startTime": "start", "endTime": "end"}
         for call in get.call_args_list
     )
+    output = capsys.readouterr().out
+    assert "00012345" not in output
+    if recovers:
+        assert "Retries failed" not in output
+    else:
+        assert output.splitlines()[-1] == (
+            f"  ⚠ Questrade (Alice): Retries failed for "
+            f"v1/accounts/{{id}}/{resource} (HTTP 504)."
+        )
 
 
-def test_activity_read_uses_remaining_budget_as_final_attempt_timeout():
+def test_activity_read_uses_remaining_budget_as_final_attempt_timeout(capsys):
     client = _client()
     elapsed = 0.0
 
@@ -134,6 +143,10 @@ def test_activity_read_uses_remaining_budget_as_final_attempt_timeout():
 
     assert [call.kwargs["timeout"] for call in get.call_args_list] == [30, 30, 27]
     assert elapsed == 90
+    assert (
+        "Retries failed for v1/accounts/{id}/activities (Timeout)."
+        in capsys.readouterr().out
+    )
 
 
 def test_get_refreshes_auth_once_after_401_and_displays_recovery(capsys):
@@ -284,23 +297,28 @@ def test_get_retries_connection_errors_then_raises(capsys):
     assert "retrying request in 1s (2/2)" in output
 
 
-def test_get_does_not_retry_other_client_errors():
+@pytest.mark.parametrize("already_retried", [False, True])
+def test_get_does_not_retry_other_client_errors(already_retried, capsys):
     client = _client()
+    responses = [_response(403, "Forbidden")]
+    if already_retried:
+        responses.insert(0, _response(504, "Gateway Timeout"))
 
     with (
         patch(
             "src.questrade_client.requests.get",
-            return_value=_response(403, "Forbidden"),
+            side_effect=responses,
         ) as get,
         patch("src.questrade_client.time.sleep") as sleep,
         pytest.raises(requests.HTTPError),
     ):
         client._get("v1/test")
 
-    get.assert_called_once_with(
-        "https://api.example/v1/test",
-        headers={"Authorization": "Bearer first-access-token"},
-        params=None,
-        timeout=30,
-    )
-    sleep.assert_not_called()
+    assert get.call_count == len(responses)
+    output = capsys.readouterr().out
+    if already_retried:
+        sleep.assert_called_once_with(0.5)
+        assert "Retries failed for v1/test (HTTP 403)." in output
+    else:
+        sleep.assert_not_called()
+        assert output == ""

@@ -119,6 +119,7 @@ class QuestradeClient:
         Returns:
             JSON response as a dictionary.
         """
+        refresh_attempted = False
         refreshed_at = None
         transient_retries = 0
         extended_deadline = time.monotonic() + EXTENDED_GET_RETRY_BUDGET_SECONDS
@@ -129,69 +130,79 @@ class QuestradeClient:
             else GET_RETRY_DELAYS_SECONDS
         )
 
-        while True:
-            timeout = 30
-            if deadline is not None:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise requests.Timeout("Questrade read retry budget exhausted.")
-                timeout = min(timeout, remaining)
-            url = f"{self.api_server}{endpoint}"
-            try:
-                resp = requests.get(
-                    url,
-                    headers=self._headers(),
-                    params=params,
-                    timeout=timeout,
-                )
-                if resp.status_code != 401 or refreshed_at is not None:
-                    resp.raise_for_status()
-                    return resp.json()
-            except (
-                requests.ConnectionError,
-                requests.Timeout,
-                requests.HTTPError,
-            ) as error:
-                if isinstance(error, requests.HTTPError):
-                    response = error.response
-                    if response is None:
-                        raise
-                    reason = f"HTTP {response.status_code} {response.reason}"
-                    if response.status_code == 401 and refreshed_at is not None:
-                        # Reuse the published token and the retry budget for this read.
-                        retry_delays = EXTENDED_GET_RETRY_DELAYS_SECONDS
-                        deadline = extended_deadline
-                        detail = self._post_refresh_401_detail(
-                            endpoint, response, refreshed_at
-                        )
-                        reason = f"{reason} ({detail})"
-                        error.add_note(detail)
-                    elif response.status_code not in RETRYABLE_HTTP_STATUSES:
-                        raise
-                else:
-                    reason = f"{type(error).__name__}: {error}"
-                if transient_retries >= len(retry_delays):
-                    raise
-                delay = retry_delays[transient_retries]
+        try:
+            while True:
+                timeout = 30
                 if deadline is not None:
-                    delay *= random.uniform(0.8, 1.2)
-                    if time.monotonic() + delay >= deadline:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise requests.Timeout("Questrade read retry budget exhausted.")
+                    timeout = min(timeout, remaining)
+                url = f"{self.api_server}{endpoint}"
+                try:
+                    resp = requests.get(
+                        url,
+                        headers=self._headers(),
+                        params=params,
+                        timeout=timeout,
+                    )
+                    if resp.status_code != 401 or refreshed_at is not None:
+                        resp.raise_for_status()
+                        return resp.json()
+                except (
+                    requests.ConnectionError,
+                    requests.Timeout,
+                    requests.HTTPError,
+                ) as error:
+                    if isinstance(error, requests.HTTPError):
+                        response = error.response
+                        if response is None:
+                            raise
+                        reason = f"HTTP {response.status_code} {response.reason}"
+                        if response.status_code == 401 and refreshed_at is not None:
+                            # Reuse the published token and retry budget for this read.
+                            retry_delays = EXTENDED_GET_RETRY_DELAYS_SECONDS
+                            deadline = extended_deadline
+                            detail = self._post_refresh_401_detail(
+                                endpoint, response, refreshed_at
+                            )
+                            reason = f"{reason} ({detail})"
+                            error.add_note(detail)
+                        elif response.status_code not in RETRYABLE_HTTP_STATUSES:
+                            raise
+                    else:
+                        reason = f"{type(error).__name__}: {error}"
+                    if transient_retries >= len(retry_delays):
                         raise
-                transient_retries += 1
-                self._show_retry(
-                    reason,
-                    f"retrying request in {delay:.3g}s "
-                    f"({transient_retries}/{len(retry_delays)})",
-                )
-                time.sleep(delay)
-                continue
+                    delay = retry_delays[transient_retries]
+                    if deadline is not None:
+                        delay *= random.uniform(0.8, 1.2)
+                        if time.monotonic() + delay >= deadline:
+                            raise
+                    transient_retries += 1
+                    self._show_request_status(
+                        f"{reason}; retrying request in {delay:.3g}s "
+                        f"({transient_retries}/{len(retry_delays)})"
+                    )
+                    time.sleep(delay)
+                    continue
 
-            self._show_retry(
-                "HTTP 401 Unauthorized",
-                "refreshing authentication and retrying request (1/1)",
-            )
-            self._authenticate()
-            refreshed_at = time.monotonic()
+                self._show_request_status(
+                    "HTTP 401 Unauthorized; "
+                    "refreshing authentication and retrying request (1/1)"
+                )
+                refresh_attempted = True
+                self._authenticate()
+                refreshed_at = time.monotonic()
+        except (requests.RequestException, StateSyncError) as error:
+            if transient_retries or refresh_attempted:
+                reason = type(error).__name__
+                if isinstance(error, requests.HTTPError) and error.response is not None:
+                    reason = f"HTTP {error.response.status_code}"
+                self._show_request_status(
+                    f"Retries failed for {self._request_route(endpoint)} ({reason})."
+                )
+            raise
 
     def _post_refresh_401_detail(
         self, endpoint: str, response: requests.Response, refreshed_at: float
@@ -203,14 +214,19 @@ class QuestradeClient:
             payload = None
         code = str(payload.get("code")) if isinstance(payload, dict) else ""
         code = code if re.fullmatch(r"[0-9]{4}", code) else "unknown"
-        route = re.sub(r"^v1/accounts/[^/]+", "v1/accounts/{id}", endpoint)
+        route = self._request_route(endpoint)
         host = urlsplit(self.api_server).hostname
         elapsed = time.monotonic() - refreshed_at
         return f"Questrade code {code}, {host}/{route}, {elapsed:.1f}s since refresh"
 
-    def _show_retry(self, error: str, action: str) -> None:
-        """Display automatic recovery so transient API failures are visible."""
-        print(f"  ⚠ Questrade ({self.owner_name}): {error}; {action}")
+    @staticmethod
+    def _request_route(endpoint: str) -> str:
+        """Return the request path with account numbers hidden."""
+        return re.sub(r"^v1/accounts/[^/]+", "v1/accounts/{id}", endpoint)
+
+    def _show_request_status(self, message: str) -> None:
+        """Display retry progress and failures."""
+        print(f"  ⚠ Questrade ({self.owner_name}): {message}")
 
     def get_accounts(self) -> list:
         """

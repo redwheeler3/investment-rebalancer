@@ -427,6 +427,8 @@ gets a 401, it uses the same retry policy as activity and execution reads with
 the new access token. The policy allows up to five retries with jittered delays
 of roughly 1, 2, 4, 8, and 16 seconds within 90 seconds of the start of the read.
 The same retry count and deadline apply if subsequent failures change status.
+If a read still fails after retrying, the terminal reports the request path
+with account numbers masked and the final error status.
 
 ---
 
