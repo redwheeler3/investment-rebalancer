@@ -1373,13 +1373,12 @@ lot qualifies on the first day of the following month. Prior sales reduce the
 oldest eligible lots first, which gives a conservative limit when the broker
 does not identify redeemed lots.
 
-Currency Conversions, Saven Transfers, and Redemption Eligibility appear after
-Recommended Trades. Review them for funding and reconciliation steps before
-placing orders.
+Currency Conversions, Saven Transfers, and Redemption Eligibility appear before
+Recommended Trades so you can review funding steps and redemption restrictions
+before placing orders. Projected Allocation immediately follows Recommended Trades.
 
-Notices for held transient symbols appear immediately after Recommended Trades,
-above any Currency Conversions table. They also appear when there are no new
-conversion recommendations.
+Notices for held transient symbols appear before any Currency Conversions table.
+They also appear when there are no new conversion recommendations.
 
 The Redemption Eligibility table appears when the planner recommends a
 redemption or a restriction blocks an overweight or funding sale. This includes
