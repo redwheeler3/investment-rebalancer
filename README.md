@@ -926,6 +926,14 @@ Open the failed Portfolio Sync run in the **private state repository**. If the r
 
 If the remote token is still the predecessor, start from current private `main`, restore the recovered file under its original name in `tokens/`, and run `python -m src.encrypted_state` from the code checkout with the private state directory configured. Commit only that ciphertext file and fast-forward push it before another broker run. If the copies conflict and their order is unclear, regenerate the broker credential. An artifact upload failure requires manual recovery.
 
+### Questrade rejects the saved refresh token (HTTP 400)
+
+Check private `main` and the failed Portfolio Sync run for a more recent encrypted
+token. If no usable replacement was saved, sign in to Questrade and choose **New
+manual authorization** under **API Centre → Personal applications** for each
+affected login. Update its configured encrypted token file, publish the change to
+private `main`, and run `python main.py` to verify both connections.
+
 ### Local run worked but push failed
 
 Your tokens may have rotated locally without being pushed upstream. Push the private state repo manually before running from another machine or waiting for GitHub Actions. Every configured encrypted token must already be tracked and published on the private repository’s main branch.

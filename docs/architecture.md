@@ -391,35 +391,25 @@ The resolver enforces several safety rules:
 
 ## Stage 2: Authentication (`questrade_client.py`)
 
-Questrade uses **single-use refresh tokens** — each time you authenticate, the old token is invalidated and a new one is returned. This means:
+Questrade uses **single-use refresh tokens**. A successful exchange invalidates
+the submitted token and returns its replacement, an access token, and a dynamic
+API server URL. The client encrypts and publishes the replacement before any
+account reads or further login attempts.
 
-1. Every run consumes the token
-2. The new token must be saved immediately
-3. If a run crashes mid-way, the old token is already dead
-
-```python
-def _authenticate(self):
-    token = read_encrypted_json(self.token_path)["refresh_token"]
-    resp = requests.post(QUESTRADE_AUTH_URL, data={
-        "grant_type": "refresh_token",
-        "refresh_token": token,
-    })
-    resp.raise_for_status()
-    token_data = resp.json()
-
-    self.access_token = token_data["access_token"]
-    self.api_server = token_data["api_server"]      # Dynamic! Changes each auth
-    self.refresh_token = token_data["refresh_token"]  # New single-use token
-    write_encrypted_json(self.token_path, {"refresh_token": self.refresh_token})
-    sync_state(self.token_path)  # Publish the replacement before the next request.
-```
+The token exchange allows one retry after a 2–3 second delay for a connection
+timeout or HTTP 500, 502, 503, or 504. A server error can occur after Questrade
+consumes the submitted token. The retry can succeed if Questrade left it valid.
+HTTP 400 ends the exchange with reauthorization instructions. A rate limit or
+`Retry-After` response defers the exchange, and an ambiguous transport failure
+such as a read timeout ends it. If the service remains unavailable or the
+exchange outcome is uncertain, the run stops before submitting other logins'
+tokens. When Questrade consumed a token without delivering its replacement,
+recovery requires a newer saved credential or a fresh manual authorization.
 
 The refresh credential is sent in the POST body rather than the URL query string,
 so HTTP exceptions and proxy request URLs cannot disclose it. SOPS receives
 plaintext only through stdin/stdout pipes; the app writes only ciphertext to a
 same-directory temporary file and atomically replaces the prior file.
-
-Cool detail: Questrade assigns a **different API server URL** each time you authenticate. You can't hardcode the base URL.
 
 A Questrade GET that receives a 401 refreshes authentication once, publishes
 the encrypted replacement, and immediately retries the read. If the read still

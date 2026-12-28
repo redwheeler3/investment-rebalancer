@@ -263,7 +263,7 @@ def test_remote_advances_during_rotation_preserves_only_new_ciphertext(
     git(other, "commit", "-m", "concurrent change")
     git(other, "push")
     before = git(remote, "rev-parse", "main")
-    response = Mock()
+    response = Mock(status_code=200)
     response.json.return_value = {
         "refresh_token": "new-disposable-token",
         "access_token": "fixture",

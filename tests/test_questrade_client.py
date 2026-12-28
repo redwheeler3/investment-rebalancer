@@ -1,20 +1,36 @@
 """Tests for Questrade authentication and request recovery."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 import requests
 
-from src.questrade_client import QUESTRADE_AUTH_URL, QuestradeClient
+from src.questrade_client import (
+    QUESTRADE_AUTH_URL,
+    QuestradeClient,
+    QuestradeRefreshError,
+    QuestradeRefreshUnavailable,
+)
 
 
-def test_refreshes_with_post_body_and_persists_encrypted_replacement(tmp_path):
+@pytest.mark.parametrize("first_failure", [None, "server", "connect"])
+def test_refreshes_with_post_body_and_persists_encrypted_replacement(
+    tmp_path, first_failure
+):
     token_path = tmp_path / "account.json"
-    response = MagicMock()
-    response.json.return_value = {
-        "access_token": "access-token",
-        "api_server": "https://api.example/v1/",
-        "refresh_token": "replacement-token",
+    response = _response(
+        200,
+        "OK",
+        {
+            "access_token": "access-token",
+            "api_server": "https://api.example/v1/",
+            "refresh_token": "replacement-token",
+        },
+    )
+    failures = {
+        None: [],
+        "server": [_response(500, "Internal Server Error")],
+        "connect": [requests.ConnectTimeout()],
     }
 
     with (
@@ -24,19 +40,25 @@ def test_refreshes_with_post_body_and_persists_encrypted_replacement(tmp_path):
         ),
         patch("src.questrade_client.write_encrypted_json") as write_encrypted,
         patch("src.questrade_client.sync_state") as publish,
-        patch("src.questrade_client.requests.post", return_value=response) as post,
+        patch(
+            "src.questrade_client.requests.post",
+            side_effect=[*failures[first_failure], response],
+        ) as post,
+        patch("src.questrade_client.time.sleep") as sleep,
     ):
         client = QuestradeClient(str(token_path), "Alice", {})
 
-    post.assert_called_once_with(
+    expected_post = call(
         QUESTRADE_AUTH_URL,
         data={
             "grant_type": "refresh_token",
             "refresh_token": "current-token",
         },
         timeout=30,
+        allow_redirects=False,
     )
-    response.raise_for_status.assert_called_once_with()
+    assert post.call_args_list == [expected_post] * (2 if first_failure else 1)
+    assert sleep.call_count == int(first_failure is not None)
     write_encrypted.assert_called_once_with(
         token_path,
         {"refresh_token": "replacement-token"},
@@ -61,6 +83,61 @@ def _response(status_code: int, reason: str, data: dict | None = None):
     response.url = "https://api.example/v1/test"
     response.json = MagicMock(return_value=data or {})
     return response
+
+
+@pytest.mark.parametrize(
+    "responses, error, message",
+    [
+        (
+            [_response(400, "Bad Request")],
+            QuestradeRefreshError,
+            "new manual authorization",
+        ),
+        (
+            [_response(500, "Server Error"), _response(400, "Bad Request")],
+            QuestradeRefreshUnavailable,
+            r"HTTP 500.*HTTP 400.*new manual authorization",
+        ),
+        (
+            [_response(500, "Server Error"), _response(503, "Service Unavailable")],
+            QuestradeRefreshUnavailable,
+            "retry failed",
+        ),
+        (
+            [requests.ReadTimeout("sensitive fixture")],
+            QuestradeRefreshUnavailable,
+            "may have consumed",
+        ),
+        (
+            [_response(200, "OK")],
+            QuestradeRefreshUnavailable,
+            "usable replacement token",
+        ),
+    ],
+)
+def test_refresh_failure_never_rewrites_saved_token(
+    tmp_path, capsys, responses, error, message
+):
+    with (
+        patch(
+            "src.questrade_client.read_encrypted_json",
+            return_value={"refresh_token": "sensitive fixture"},
+        ),
+        patch("src.questrade_client.write_encrypted_json") as write_encrypted,
+        patch("src.questrade_client.sync_state") as publish,
+        patch("src.questrade_client.requests.post", side_effect=responses) as post,
+        patch("src.questrade_client.time.sleep") as sleep,
+        pytest.raises(error, match=message) as failure,
+    ):
+        QuestradeClient(str(tmp_path / "account.json"), "Alice", {})
+
+    assert type(failure.value) is error
+    assert "sensitive fixture" not in str(failure.value)
+    assert "sensitive fixture" not in capsys.readouterr().out
+    assert post.call_count == len(responses)
+    assert sleep.call_count == len(responses) - 1
+    write_encrypted.assert_not_called()
+    publish.assert_not_called()
 
 
 def test_reads_account_activity_with_explicit_date_bounds():

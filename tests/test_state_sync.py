@@ -116,7 +116,7 @@ def test_next_login_and_401_retry_see_published_token(repo, monkeypatch):
     git(root, "push")
     rotations = []
 
-    def exchange(url, data, timeout):
+    def exchange(url, data, timeout, allow_redirects):
         if rotations:
             last, replacement = rotations[-1]
             assert git(remote, "show", f"main:tokens/{last}") == replacement.encode()
@@ -124,7 +124,7 @@ def test_next_login_and_401_retry_see_published_token(repo, monkeypatch):
         name = "b.json" if old.startswith("cipher-initial-b") else "a.json"
         new = f"cipher-rotated-{len(rotations)}"
         rotations.append((name, new))
-        response = Mock()
+        response = Mock(status_code=200)
         response.json.return_value = dict(
             refresh_token=new,
             access_token="demo",

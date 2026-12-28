@@ -47,7 +47,11 @@ from src.portfolio import (
     fetch_quotes_for_holdings,
     simulate_rebalance,
 )
-from src.questrade_client import QuestradeClient, RETRYABLE_HTTP_STATUSES
+from src.questrade_client import (
+    RETRYABLE_HTTP_STATUSES,
+    QuestradeClient,
+    QuestradeRefreshUnavailable,
+)
 from src.rebalancer import (
     calculate_trades,
     gic_purchase_amounts,
@@ -254,6 +258,10 @@ def run_scheduled_sync():
             print(f"  ✓ {name} token refreshed successfully")
         except StateSyncError:
             raise
+        except QuestradeRefreshUnavailable as error:
+            print(f"  ✗ {name} token refresh FAILED: {error}")
+            print("Stopping token refresh for this run to protect other logins.")
+            sys.exit(1)
         except Exception as e:  # noqa: BLE001 - refresh every account before reporting failures
             print(f"  ✗ {name} token refresh FAILED: {e}")
             all_ok = False
@@ -357,6 +365,13 @@ def _connect_clients(accounts: list[dict]) -> list:
             console.print(f"  [green]✓[/green] {name} connected")
         except StateSyncError:
             raise
+        except QuestradeRefreshUnavailable as error:
+            console.print(f"  [red]✗ {name} connection failed: {error}[/red]")
+            console.print(
+                "[red]Stopping token refresh for this run to protect other logins. "
+                "No portfolio state was evaluated.[/red]"
+            )
+            sys.exit(1)
         except Exception as e:  # noqa: BLE001 - attempt every configured account before failing
             console.print(f"  [red]✗ {name} connection failed: {e}[/red]")
             failed_accounts.append(name)

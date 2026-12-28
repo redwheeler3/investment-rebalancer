@@ -20,10 +20,19 @@ from src.encrypted_state import (
 from src.state_sync import StateSyncError, preserve_failed_rotation, sync_state
 
 QUESTRADE_AUTH_URL = "https://login.questrade.com/oauth2/token"
+AUTH_RETRYABLE_HTTP_STATUSES = {500, 502, 503, 504}
 GET_RETRY_DELAYS_SECONDS = (0.5, 1.0)
 EXTENDED_GET_RETRY_DELAYS_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0)
 EXTENDED_GET_RETRY_BUDGET_SECONDS = 90
 RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
+
+
+class QuestradeRefreshError(requests.RequestException):
+    """The broker did not provide usable authentication for this login."""
+
+
+class QuestradeRefreshUnavailable(RuntimeError):
+    """Pause other exchanges when the token service is unhealthy or uncertain."""
 
 
 class QuestradeClient:
@@ -60,20 +69,19 @@ class QuestradeClient:
 
     def _authenticate(self):
         """Exchange refresh token for access token and new refresh token."""
-        resp = requests.post(
-            QUESTRADE_AUTH_URL,
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": self.refresh_token,
-            },
-            timeout=30,
+        response = self._exchange_refresh_token()
+        try:
+            token_data = response.json()
+        except ValueError:
+            token_data = None
+        replacement = (
+            token_data.get("refresh_token") if isinstance(token_data, dict) else None
         )
-        resp.raise_for_status()
-        token_data = resp.json()
-
-        replacement = token_data.get("refresh_token")
         if not isinstance(replacement, str) or not replacement.strip():
-            raise StateSyncError("Questrade did not return a usable replacement token.")
+            raise QuestradeRefreshUnavailable(
+                "Questrade did not return a usable replacement token. "
+                "Check private state and reauthorize in the Questrade API Centre if needed."
+            )
         self.refresh_token = replacement
         try:
             write_encrypted_json(self.token_path, {"refresh_token": replacement})
@@ -94,8 +102,84 @@ class QuestradeClient:
             raise StateSyncError(
                 "Token publication failed. Verify private state before any further refresh."
             ) from exc
-        self.access_token = token_data["access_token"]
-        self.api_server = token_data["api_server"]
+        # Save any usable replacement even if the response cannot authorize reads.
+        access_token = token_data.get("access_token")
+        api_server = token_data.get("api_server")
+        if not all(
+            isinstance(value, str) and value.strip()
+            for value in (access_token, api_server)
+        ):
+            raise QuestradeRefreshUnavailable(
+                "The replacement token was saved, but Questrade did not return usable access details."
+            )
+        self.access_token = access_token
+        self.api_server = api_server
+
+    def _exchange_refresh_token(self) -> requests.Response:
+        """Try one delayed replay when the broker may have left the token usable."""
+        first_failure = None
+        while True:
+            try:
+                response = requests.post(
+                    QUESTRADE_AUTH_URL,
+                    data={
+                        "grant_type": "refresh_token",
+                        "refresh_token": self.refresh_token,
+                    },
+                    timeout=30,
+                    allow_redirects=False,
+                )
+            except requests.ConnectTimeout:
+                # Requests classifies a connection timeout as safe to retry.
+                failure = "connection timed out"
+            except requests.RequestException:
+                raise QuestradeRefreshUnavailable(
+                    "The token exchange did not complete. Questrade may have consumed "
+                    "the refresh token. Check private state before trying again."
+                ) from None
+            else:
+                status = response.status_code
+                if 200 <= status < 300:
+                    return response
+
+                failure = f"HTTP {status}"
+                if status == 400:
+                    message = (
+                        f"Questrade rejected the refresh request ({failure}). "
+                        "Check for a newer encrypted token in private state. If none exists, "
+                        "create a new manual authorization in the Questrade API Centre."
+                    )
+                    if first_failure:
+                        raise QuestradeRefreshUnavailable(
+                            f"After {first_failure}, {message}"
+                        )
+                    raise QuestradeRefreshError(message)
+                if status == 429 or response.headers.get("Retry-After"):
+                    raise QuestradeRefreshUnavailable(
+                        f"Questrade deferred the token exchange ({failure}). Try again later."
+                    )
+                if status not in AUTH_RETRYABLE_HTTP_STATUSES:
+                    if first_failure:
+                        raise QuestradeRefreshUnavailable(
+                            f"Questrade token exchange failed ({failure}, after {first_failure})."
+                        )
+                    raise QuestradeRefreshError(
+                        f"Questrade token exchange failed ({failure})."
+                    )
+
+            if first_failure:
+                raise QuestradeRefreshUnavailable(
+                    f"Questrade token exchange retry failed ({failure}, after {first_failure}). "
+                    "Check private state before trying again."
+                )
+            # A server error can follow a rotation. One replay can recover an
+            # exchange the broker did not process, and a rejection ends the attempt.
+            first_failure = failure
+            delay = random.uniform(2, 3)
+            self._show_request_status(
+                f"Token exchange failed ({failure}). Retrying once in {delay:.1f}s."
+            )
+            time.sleep(delay)
 
     def _headers(self) -> dict:
         """Return authorization headers for API requests."""
@@ -194,10 +278,20 @@ class QuestradeClient:
                 refresh_attempted = True
                 self._authenticate()
                 refreshed_at = time.monotonic()
-        except (requests.RequestException, StateSyncError) as error:
+        except (
+            requests.RequestException,
+            QuestradeRefreshUnavailable,
+            StateSyncError,
+        ) as error:
             if transient_retries or refresh_attempted:
                 reason = type(error).__name__
-                if isinstance(error, requests.HTTPError) and error.response is not None:
+                if isinstance(
+                    error, (QuestradeRefreshError, QuestradeRefreshUnavailable)
+                ):
+                    reason = str(error)
+                elif (
+                    isinstance(error, requests.HTTPError) and error.response is not None
+                ):
                     reason = f"HTTP {error.response.status_code}"
                 self._show_request_status(
                     f"Retries failed for {self._request_route(endpoint)} ({reason})."

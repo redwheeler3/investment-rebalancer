@@ -88,6 +88,48 @@ def test_scheduled_sync_validates_before_rotating_tokens():
     client.assert_not_called()
 
 
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_refresh_500_then_400_stops_before_next_login(scheduled, tmp_path, capsys):
+    config = _config()
+    accounts = config[0]
+    accounts.append(
+        {**accounts[0], "owner_name": "Secondary", "token_file": "secondary.json"}
+    )
+    (tmp_path / "primary.json").touch()
+    (tmp_path / "secondary.json").touch()
+
+    with (
+        patch("main.load_config", return_value=config),
+        patch("main.prepare_state"),
+        patch("main.get_tokens_dir", return_value=tmp_path),
+        patch(
+            "src.questrade_client.read_encrypted_json",
+            return_value={"refresh_token": "primary-fixture"},
+        ) as read_token,
+        patch(
+            "src.questrade_client.requests.post",
+            side_effect=[
+                SimpleNamespace(status_code=500, headers={}),
+                SimpleNamespace(status_code=400, headers={}),
+            ],
+        ) as post,
+        patch("src.questrade_client.time.sleep"),
+        pytest.raises(SystemExit) as exc_info,
+    ):
+        if scheduled:
+            main.run_scheduled_sync()
+        else:
+            main._connect_clients(accounts)
+
+    assert exc_info.value.code == 1
+    read_token.assert_called_once_with(tmp_path / "primary.json")
+    assert post.call_count == 2
+    assert (
+        "Stopping token refresh for this run to protect other logins"
+        in capsys.readouterr().out
+    )
+
+
 def test_interactive_connection_fails_closed_when_one_account_fails(tmp_path, capsys):
     accounts = [
         {
