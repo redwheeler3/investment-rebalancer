@@ -2,6 +2,8 @@
 
 ## Capturing Feedback
 
+- For substantial UI or workflow design, iterate on an interactive mockup alongside the written spec. Keep them in sync as decisions change. Ask focused questions during design when the answer would change the workflow or scope.
+
 Persisting what we learn is valuable. For this project, that persistence lives in the project files, not the auto-memory system.
 
 - **Actively capture durable "gems."** When Jeff corrects you, confirms an approach, states a preference, or surfaces a decision that will matter beyond this conversation, write it down — don't let it evaporate. There's no auto-memory prompting you to do this, so it's on you to notice and record.

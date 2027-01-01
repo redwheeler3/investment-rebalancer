@@ -65,8 +65,16 @@ tr:last-child td{border:none}
 .scroll{overflow-x:auto}
 summary{font-weight:600;color:var(--teal);padding:8px 0}
 label{display:block;font-size:14px}
-input[type=number]{width:100%;display:block;margin-top:4px}
-input[type=checkbox]{min-height:auto;accent-color:var(--teal);width:17px;height:17px;vertical-align:middle;margin:0 7px 0 0}
+#policyValues input{width:100%;display:block;margin-top:4px;min-width:0}
+#policyValues form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:15px 0}
+#policyValues label{flex:1 1 180px;min-width:0}
+.policyMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:14px 22px;margin:16px 0}
+.policyMetrics b{display:block;font-size:21px;font-weight:600}
+#policyValues .line{justify-content:flex-start;gap:10px 20px}
+#policyHistory .values{display:grid;gap:3px}
+#policyValues details{border-top:1px solid var(--line);padding-top:5px}
+#policyValues .line button{margin-left:auto}
+#policyValues time{min-width:105px}
 article,.report .title{scroll-margin-top:12px}
 #activityLink{font-size:14px;text-decoration:none}
 #activityLink:hover{text-decoration:underline}
@@ -77,7 +85,6 @@ article,.report .title{scroll-margin-top:12px}
 #accuracy{font-weight:600;font-size:32px;letter-spacing:-1px}
 #planLink{background:var(--teal);color:white;border-radius:7px;display:inline-block;padding:10px 17px;text-decoration:none;font-weight:600}
 #planLink:hover{background:#03574e}
-#policyReminder p{margin:7px 0 10px}
 #planSummary{display:flex;justify-content:space-between;gap:18px 30px;align-items:center;flex-wrap:wrap}
 #planSummary h2{font-size:21px}
 #planSummary .choices{margin-top:10px;gap:6px 18px;font-size:14px}
@@ -106,11 +113,10 @@ article,.report .title{scroll-margin-top:12px}
 .meter{position:relative;min-width:98px;height:10px;border-radius:3px;background:#edf1f1}
 .meter div{height:100%;background:#249183;border-radius:3px}
 .meter i{position:absolute;top:-4px;height:18px;border-left:3px solid #182f54}
-#showNumbers{font-size:13px;padding:5px 9px;min-height:32px}
 .report .over{background:#fbe6df;color:#923a24}
 .report .sub{display:block;margin-top:8px}
 @media(max-width:820px){.report .scroll{margin:0 -8px}.report td:first-child,.report th:first-child{position:sticky;left:0;background:white;z-index:1;box-shadow:1px 0 var(--line)}.report td,.report th{padding:9px 8px;font-size:13px}}
-@media(max-width:530px){.range button,#showNumbers{min-height:44px}.report .meterCol{display:none}.report td:first-child{max-width:115px;white-space:normal}}
+@media(max-width:530px){.range button{min-height:44px}.report .meterCol{display:none}.report td:first-child{max-width:115px;white-space:normal}}
 .returns{display:flex;gap:5px;align-items:stretch;margin-top:12px}
 .returns button{flex:1;padding:6px 0;font-size:13px;font-weight:500;border-color:transparent;min-width:0}
 .returns button:hover,.returns button[aria-pressed=true]{border-color:var(--teal)}
@@ -124,50 +130,171 @@ footer{padding:0 0 22px;text-align:center}
 [hidden]{display:none!important}
 @media(max-width:820px){.grid{display:block}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:15px}nav{gap:0 15px}.stats>div{padding:11px}.returns{gap:2px}.returns button{font-size:12px}button,select,input{min-height:44px}}
 @media(max-width:530px){#overview .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#overview .stats>div:first-child{grid-column:1/-1}body{font-size:14px}.stats{gap:8px}.stats b{font-size:20px}.title{margin-bottom:15px}main{padding-top:16px}.returns{display:grid;grid-template-columns:repeat(4,1fr)}.returns div{height:76px}.legend{gap:7px}nav a{padding:7px 0}.line{align-items:baseline}.bar{padding-top:13px}}
+#freshness summary{display:inline-block;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+#freshness .line{font-size:14px}
+#freshness .line span{text-align:right}
+#freshness{margin-bottom:12px}
+#overview .title{margin-bottom:5px}
+.mini{width:90px;height:30px;margin-left:auto}
+th button{background:transparent;border:0;color:var(--teal);font-size:13px;padding:0 2px;min-height:30px}
+.csv{font-size:13px;min-height:34px}
+#horizons{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+#horizons b{display:block;font-size:19px}
+.range{flex-wrap:wrap;margin:10px 0}.range button{flex:auto;padding:4px 7px}button:disabled{opacity:.45;cursor:default}
+#customDates{margin:10px 0}
+#customDates label{flex:1 1 130px;min-width:0}
+#customDates select{display:block;width:100%}
+@media(max-width:650px){#horizons{grid-template-columns:repeat(3,1fr)}.mini{width:60px}th button,.csv{min-height:44px}}
+#settingsNav{margin-left:auto}
+.inlineLink{border:0;background:none;text-decoration:underline;text-underline-offset:3px;min-height:28px;padding:0;color:var(--teal);font-weight:500}
+.filePick{position:relative;display:inline-flex;align-items:center;background:var(--teal);color:white;min-height:42px;padding:9px 14px;border-radius:7px;cursor:pointer;font-weight:600;overflow:hidden}
+.filePick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.filePick:focus-within{outline:3px solid #df962a;outline-offset:2px}
+.tabs{margin-bottom:16px}
+.fields{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.fields label{flex:1 1 185px;min-width:0}
+.fields input,.fields select{display:block;width:100%;margin-top:5px}
+#weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.inset{background:#f4f8f7;padding:16px;border-radius:10px;margin:14px 0}
+#settings .line,#tax .line{gap:12px;overflow-wrap:anywhere}
+#tax details{border-top:1px solid var(--line);padding:8px 0}
+#tax summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#tax summary span:first-child:before{content:"＋ ";font-weight:600}
+#tax details[open] summary span:first-child:before{content:"− "}
+#tax .math{background:var(--mint);padding:12px 16px;margin:10px 0;border-radius:8px}
+#tax .math b{font-size:18px}
+#tax td,#tax th{font-size:14px}
+#settings .line p,#savenImport p{font-size:14px}
+#accounts td{padding-block:6px}
+#accounts td:first-child,#directory td:first-child{text-align:left}
+#accounts td:nth-child(2),#accounts th:nth-child(2){text-align:left}
+#accounts tr.ownerStart td{border-top:2px solid #b8cfca}
+#settings .card a{display:inline-block}
+#tax .sub,#settings .sub{margin-top:6px}
+#transactions .choices,#tax .choices,.title select{max-width:100%;min-width:0}
+@media(max-width:740px){#settingsNav{margin-left:0}.title select{width:100%}#tax .choices,.tabs{width:100%}.tabs button{flex:auto}#tax .stats>div:first-child{grid-column:1/-1}#settings .line button{min-height:42px}.inlineLink{min-height:40px}#accounts td:first-child{min-width:65px}}
+@media print{
+ header,footer,button,#tax a{display:none!important}
+ body{background:white}
+ #tax details{break-inside:avoid}
+ #tax .scroll{overflow:visible}
+ #tax th,#tax td{font-size:10px;padding:4px}
+}
+#activity .scroll{margin-top:10px}
+#activity td,#activity th{padding:10px 7px;font-size:14px}
+#activity td:nth-child(-n+3),#activity th:nth-child(-n+3){text-align:left}
+#activity td small{display:block}
+#activity .choices{min-width:0}
+#activity td:nth-child(3){min-width:118px}
+@media(max-width:650px){
+ #activity .choices select{width:100%}
+ #activity table,#activity tbody{display:block}
+ #activity thead{display:none}
+ #activity tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding:9px 0}
+ #activity td{padding:3px 0;border:0;text-align:right;white-space:normal;overflow-wrap:anywhere}
+ #activity td:nth-child(2) small{display:inline;margin-left:5px}
+ #activity td:nth-child(2){grid-column:1/-1;grid-row:2}
+ #activity td:nth-child(3){grid-area:1/1}
+ #activity td:nth-child(1){grid-area:1/2;text-align:right;color:var(--muted)}
+ #activity td:nth-child(4){grid-area:3/1;text-align:left}
+ #activity td:nth-child(5){grid-area:3/2}
+ #activity td:nth-child(6){grid-area:4/1;text-align:left}
+ #activity td:nth-child(7){grid-area:4/2}
+ #activity td:nth-child(8){grid-area:5/1;text-align:left;color:var(--muted)}
+ #activity td[data-field]:before{content:attr(data-field) " ";color:var(--muted);font-size:12px}
+ #activity td.empty{display:none}
+ #activity td[colspan]{grid-column:1/-1;text-align:left}
+}
 </style>
 </head>
 <body>
 <header><div class="wrap">
 <div class="bar"><div class="brand">Household investments</div><small>Design preview &nbsp;·&nbsp; Fictional data &nbsp;·&nbsp; CAD</small></div>
-<nav aria-label="Primary"><a href="#overview">Overview</a><a href="#performance">Performance</a><a href="#rebalance">Rebalance</a><a href="#transactions">Transactions</a><a href="#insurance">Insurance</a></nav>
+<nav aria-label="Primary"><a href="#overview">Overview</a><a href="#performance">Performance</a><a href="#rebalance">Rebalance</a><a href="#transactions">Transactions</a><a href="#tax">Capital gains</a><a id="settingsNav" href="#settings">Settings</a></nav>
 </div></header>
 <main>
 <section id="overview">
-<div class="row title"><div><h1>Portfolio overview</h1><p>January 15, 2027 · 2:00 pm Pacific</p></div><a href="#transactions" id="activityLink">Broker activity current →</a></div>
+<div class="row title"><h1>Portfolio overview</h1><select id="overviewAccount" aria-label="Overview account"></select></div>
+<details id="freshness">
+<summary id="refreshState">Checking saved data…</summary>
+<article class="card">
+<div class="row"><h2>Data freshness</h2><small>January 15, 2027 · Pacific time</small></div>
+<div class="line brokerSource">Market prices<span>Market closed · Jan 15, 1:00 pm</span></div>
+<div class="line brokerSource">Holdings and cash<span>Jan 15, 2:00 pm</span></div>
+<div class="line brokerSource">Broker activity<a href="#transactions" id="activityLink">Current →</a></div>
+<div class="line" id="bankSource">Saven · last activity <a href="#savenImport">Upload CSV</a><span id="bankStamp">Jan 13, 2027</span></div>
+<div class="line policySource">Insurance · cash value<span id="insuranceStamp"></span></div>
+<div class="line policySource">Insurance · death benefit<span id="coverageStamp"></span></div>
+</article>
+</details>
+<div id="overviewSummary">
 <div class="stats">
-<div><small>Portfolio value</small><b>$360,000</b><small class="up" id="dayChange"></small></div>
-<div><small>YTD investment gain</small><b class="up">+$5,000</b><small id="ytdRate"></small></div>
+<div><small id="valueLabel">Portfolio value</small><b id="portfolioTotal"></b><small class="up" id="dayChange"></small></div>
+<div><small>YTD investment gain</small><b class="up" id="ytdGain"></b><small id="ytdRate"></small></div>
 <div><small>Annualized since 2020</small><b id="lifetime"></b><small>Money-weighted</small></div>
 </div>
 <div class="grid">
-<article class="card"><div class="row"><h2>Portfolio growth</h2><div class="range" role="group" aria-label="Chart period"><button id="lifetimeView" aria-pressed="true">Lifetime</button><button id="ytdView" aria-pressed="false">YTD</button></div></div>
+<article class="card"><h2 id="growthLabel">Portfolio growth</h2>
+<div class="range" id="ranges" role="group" aria-label="Chart period">
+<button>1M</button><button>3M</button><button id="ytdView">YTD</button><button>1Y</button><button>3Y</button><button>5Y</button><button disabled aria-label="10 years unavailable">10Y</button><button id="lifetimeView" aria-pressed="true">Lifetime</button><button>Custom</button>
+</div>
+<div class="choices" id="customDates" hidden><label>From<select id="chartFrom"></select></label><label>Through<select id="chartTo"></select></label></div>
 <small id="dateNote"></small>
-<div class="legend"><span>Portfolio value</span><span id="baseline"></span></div>
+<div class="legend"><span id="seriesLabel">Portfolio value</span><span id="baseline"></span></div>
 <div id="growth" role="slider" tabindex="0" aria-label="Inspect portfolio values by date" aria-valuemin="0"></div>
 <output id="reading"></output>
 <div id="flowDates" hidden aria-label="Inspect a deposit or withdrawal"></div>
 <div id="lifetimeTotals" class="row"><div><small>Net contributions</small><h2 id="deposits"></h2></div><div><small>Lifetime gain</small><h2 id="gain"></h2></div><a href="#performance">Explore returns →</a></div>
 <div id="ytdTotals" class="row" hidden></div>
-<div class="row" id="highs"><div><small>All-time high · Jan 12, 2027</small><b>$365,000</b></div><div><small>Drawdown</small><b class="down">−$5,000 (−1.37%)</b></div></div>
+<div class="row" id="highs"><div><small id="peakDate"></small><b id="peakValue"></b></div><div><small>Drawdown</small><b class="down" id="drawdown"></b></div></div>
 </article>
 <aside aria-label="Portfolio status">
-<div class="card stack">
+<div class="card stack" id="mixCard" hidden></div>
+<div class="card stack" id="accuracyCard">
 <div><h2>Allocation accuracy</h2><div id="allocationSummary"><b id="accuracy"></b><span id="planStatus" class="flag"></span></div></div>
 <p id="planTeaser"></p>
 <a id="planLink" href="#rebalance">Review plan →</a>
 </div>
-<div id="policyReminder" class="card">
-<div class="row"><h3>Year-end insurance</h3><span class="flag warn" id="policyFlag">January</span></div>
-<p id="policyStatus"></p>
-<a href="#insurance">Review annual checklist →</a>
-</div>
 </aside>
 </div>
+</div>
 <div id="positions" class="report"></div>
+<article id="policyValues" class="card">
+<div class="row"><h2>Life insurance</h2><small>Excluded from portfolio totals</small></div>
+<div class="policyMetrics">
+<div><small>Amount invested</small><b id="invested"></b><small id="premiumNote"></small></div>
+<div><small>Cash value</small><b id="latestCash"></b><small id="latestDate"></small></div>
+<div><small>Annualized return</small><b id="policyRate"></b><small id="policyGain"></small></div>
+<div><small>Joint last-to-die benefit</small><b id="latestBenefit"></b><small id="benefitDate"></small></div>
+</div>
+<details id="payments">
+<summary>Record payment</summary>
+<form id="paymentEntry" autocomplete="off">
+<label>Payment date<input id="paymentDate" type="date" required max="2027-01-15"></label>
+<label>Amount paid (CAD)<input id="paymentAmount" type="number" required inputmode="decimal" min="0.01" step="0.01" placeholder="0.00"></label>
+<button type="submit" class="primary" id="savePayment">Add payment</button>
+<button type="reset" id="cancelEdit" hidden>Cancel</button>
+</form>
+<p class="sub" id="paymentStatus" role="status"></p>
+<div id="paymentHistory"></div>
+</details>
+<details id="policyEditor">
+<summary>Add or edit a value</summary>
+<p class="sub">Enter either or both amounts for the same date. A blank field keeps its saved value.</p>
+<form id="policyEntry" autocomplete="off">
+<label>As of<input id="valueDate" type="date" required value="2026-12-31" max="2027-01-15"></label>
+<label>Cash value (CAD)<input id="cash" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
+<label>Death benefit (CAD)<input id="benefit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
+<button type="submit" class="primary" id="saveValue">Add value</button>
+</form>
+<p class="sub" id="saveStatus" role="status"></p>
+<div id="policyHistory"></div>
+</details>
+</article>
 <div class="row"><a href="#overview">Back to overview ↑</a><a href="#rebalance">View rebalance plan →</a></div>
 </section>
 <section id="rebalance" hidden>
-<div class="row title"><div><h1>Rebalance</h1><p>January 15, 2027 · 2:00 pm Pacific</p></div><div class="choices"><a href="#holdings">View holdings</a><a href="#accounts">View accounts</a></div></div>
+<div class="row title"><div><h1>Rebalance</h1><p>January 15, 2027 · 2:00 pm Pacific</p></div><small>Household plan</small></div>
 <article id="planSummary" class="card">
 <div><h2 id="planHeadline"></h2><div id="planLinks" class="choices"></div></div>
 <div class="metric"><small id="accuracyLabel"></small><b class="number" id="planAccuracy"></b></div>
@@ -176,51 +303,134 @@ footer{padding:0 0 22px;text-align:center}
 </section>
 <section id="performance" hidden>
 <div class="row title"><div><h1>Performance</h1><p>Money-weighted returns through January 15, 2027</p></div>
-<select id="scope" aria-label="Performance account"><option>Household</option><option>TFSA</option><option>RRSP</option><option>Margin + savings</option></select></div>
+<select id="scope" aria-label="Performance account"></select></div>
+<article class="card"><div id="horizons"></div><small class="sub">Multi-year and lifetime figures are annualized. A dash indicates insufficient history.</small></article>
 <article class="card"><div class="row"><h2>Returns by year</h2><small>Select a year for its cash flows</small></div>
 <div id="returns" class="returns"></div><div id="yearDetail" aria-live="polite"></div></article>
-<article class="card"><h2>Annual reconciliation</h2><div class="scroll"><table><thead><tr><th>Period</th><th>Opening</th><th>Net flows</th><th>Gain / loss</th><th>Closing</th><th>Return</th></tr></thead><tbody id="annual"></tbody></table></div>
+<article class="card"><div class="row"><h2>Annual reconciliation</h2><button class="csv" id="annualCsv">Export CSV</button></div><div class="scroll"><table><thead><tr><th>Period</th><th>Opening</th><th>Net flows</th><th>Gain / loss</th><th>Closing</th><th>Return</th></tr></thead><tbody id="annual"></tbody></table></div>
 <small>YTD ends January 15. Select a year to review dated cash flows. Insurance is excluded.</small></article>
 </section>
 <section id="transactions" hidden>
-<div class="row title"><div><h1>Transactions</h1><p>Posted activity and collection history</p></div><button id="simulate">Preview a missed collection</button></div>
-<article class="card"><h2>Broker coverage</h2><div class="line">TFSA · January 15, 2:00 pm Pacific <span class="flag">Current</span></div>
-<div class="line">Margin · January 15, 2:00 pm Pacific <span class="flag">Current</span></div><div id="coverage" aria-live="polite"></div>
-<details><summary>How gaps are handled</summary><p>The next run retries uncovered dates. If the broker no longer returns the records, reconcile the missing dates against a statement before closing the gap.</p></details></article>
-<article class="card"><div class="row"><h2>Cash flows</h2><div class="choices"><select id="filter" aria-label="Transaction account"><option>Household</option><option>TFSA</option><option>RRSP</option><option>Margin + savings</option></select><select id="period" aria-label="Transaction year"></select></div></div>
-<div class="scroll"><table><thead><tr><th>Date</th><th>Account</th><th>Source</th><th>Type</th><th>Amount</th></tr></thead><tbody id="ledger"></tbody></table></div>
-<div class="line"><a href="#performance" id="back">See period result →</a><b id="net"></b></div></article>
+<div class="row title"><div><h1>Transactions</h1><p>Posted activity and collection history</p></div></div>
+<article class="card" id="savenImport">
+<div class="row"><div><h2>Saven statement</h2><p id="savenStatus"></p></div>
+<div class="choices"><button id="exampleCsv">Try sample CSV</button><label class="filePick">Upload CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label></div></div>
+<small>Preview only · Use the <button class="inlineLink" id="downloadDemo">fictional export</button>. No bank data leaves your browser.</small>
+<div id="importStatus" role="status"></div>
+</article>
+<details class="card"><summary id="coverageTitle">Broker coverage</summary><div id="coverage"></div></details>
+<article class="card" id="activity">
+<div class="row"><h2>Activity</h2><div class="choices">
+<select id="kind" aria-label="Activity type"><option>All activity</option><option>Contributions and withdrawals</option><option>Buys and sells</option><option>Needs review</option></select>
+<select id="filter" aria-label="Transaction account"></select><select id="period" aria-label="Transaction year"></select></div></div>
+<p class="sub">Trades use settlement dates. Prices and fees are in the trading currency.</p>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>Net (CAD)</th><th>Source</th></tr></thead><tbody id="ledger"></tbody></table></div>
+<div class="line"><button class="csv" id="activityCsv">Export CSV</button><a href="#performance" id="back">See period result →</a><b id="net"></b></div></article>
+<a href="#payments">Record or edit a life insurance payment →</a>
 </section>
-<section id="insurance" hidden>
-<div class="row title"><div><h1>Insurance</h1><p>Separate from household investments and available cash</p></div><span class="flag">Manual records</span></div>
-<div class="grid">
-<article class="card stack"><div class="row"><h2>December 31, 2026 values</h2><span class="flag warn" id="requestStatus">Follow up</span></div>
-<p>Requested January 7, 2027 · Follow-up due January 14</p>
-<details><summary>Advisor follow-up</summary><p>Could you please confirm the cash surrender value and payout value of the policy as of December 31, 2026? I need the year-end cash value for my accountant. Thank you!</p></details>
-<div class="row"><label>Cash surrender value ($)<input type="number" min="0" step="0.01" id="cash" placeholder="Awaiting value"></label>
-<label>Payout value ($)<input type="number" min="0" step="0.01" id="payout" placeholder="Awaiting value"></label></div>
-<button id="fill">Use sample advisor reply</button>
-<div><h3>Accountant summary</h3><p id="summary" aria-live="polite"></p></div>
-<label><input type="checkbox" id="shared" disabled>Summary shared with accountant</label>
+<section id="tax" hidden>
+<div class="row title"><div><h1>Capital gains</h1><p>Non-registered accounts · Canadian dollars</p></div>
+<div class="choices"><select id="taxOwner" aria-label="Taxpayer and account"></select><select id="taxYear" aria-label="Tax year"><option>2026</option><option selected>2025</option></select></div></div>
+<div id="taxReport"></div>
+</section>
+<section id="settings" hidden>
+<div class="row title"><div><h1>Settings</h1><p>Household administration</p></div><small>Illustration only · Use fictional details</small></div>
+<div class="choices tabs" id="settingsTabs">
+<button data-page="connections">Connections</button><button data-page="rules">Portfolio rules</button><button data-page="users">Users</button><button data-page="health">System health</button>
+</div>
+<article id="connections" class="card stack">
+<div class="row"><div><h2>Questrade logins</h2><p>Two connections · 11 brokerage accounts</p></div><button id="connect">Add login</button></div>
+<div id="connectionList"></div>
+<form class="inset stack" id="connectForm" hidden autocomplete="off">
+<h3 id="loginHeading"></h3>
+<p>Generate a manual authorization token in Questrade API Centre. This preview accepts only the sample below.</p>
+<div class="fields"><label>Login label<input required id="loginName" maxlength="36"></label>
+<label>New token<input id="token" type="password" autocomplete="off" required readonly placeholder="Use the sample token"></label>
+<button id="fakeToken" type="button">Use sample token</button><button class="primary">Verify login</button><button type="reset">Cancel</button></div>
+</form>
+<div id="connectionResult" role="status"></div>
+<details id="mapping"><summary>Account directory and tax ownership</summary><div id="directory"></div></details>
+<div class="line"><div><h3>Saven · 10004040</h3><p>Linked to Casey · Margin · 20003030</p></div><a href="#savenImport">Upload statement →</a></div>
+<details id="setup"><summary>First-time setup</summary><ol><li>Deploy your own instance and register the first Google administrator.</li><li>Connect each Questrade login and confirm discovered accounts.</li><li>Assign tax owners, add optional savings and choose household targets.</li><li>Verify opening balances and adjusted costs. Test sync, alerts and recovery.</li></ol></details>
 </article>
-<article class="card stack"><h2>2027 annual premium</h2><p>Sample due date · April 30</p><div class="notice">Check the notice for the amount and due date before funding.</div>
-<label><input type="checkbox" class="step">Premium notice checked</label>
-<label><input type="checkbox" class="step">Brokerage withdrawal posted</label>
-<label><input type="checkbox" class="step">Bank receipt confirmed</label>
-<label><input type="checkbox" class="step">Insurer payment confirmed</label>
-<div class="flag" id="progress" aria-live="polite"></div>
-<h3>Spring statement</h3><p>Record the statement date separately. Match its premium to the payment above.</p>
-<label><input type="checkbox" id="statement">Statement reconciled</label>
+<article class="card stack" id="rules" hidden>
+<div class="row"><h2>Household targets</h2><span class="flag" id="revision">Version 1</span></div>
+<p>Changes apply to the whole household. Preview the effect before saving.</p>
+<form id="configForm" class="stack">
+<div class="fields" id="weights"></div>
+<div class="fields"><label>Drift threshold (pp)<input id="threshold" type="number" required min="0.01" max="100" step="0.01" value="0.50"></label><label>Conversion fee (CAD)<input id="feeInput" type="number" required min="0" step="0.01" value="10"></label></div>
+<details><summary>Additional rules</summary><p>Tactical levels, FX targets, GIC terms and minimums, exclusions and redemption periods are configured separately. This preview edits base targets, drift and the fee.</p></details>
+<div class="choices"><button class="primary">Preview changes</button><button type="button" id="discardConfig">Discard</button></div>
+</form>
+<div id="configPreview" role="status"></div>
 </article>
-</div></section>
+<article class="card stack" id="users" hidden>
+<h2>Household access</h2><p>Everyone you approve is an administrator. They can view and export all personal and corporate reports, change connections and settings, and manage users.</p>
+<form id="userForm" class="fields"><label>Google account<input type="email" required id="newEmail" placeholder="reader@example.com" maxlength="120" autocomplete="off"></label><button class="primary">Add user</button></form>
+<div id="userStatus" role="status"></div><div id="members"></div>
+</article>
+<article class="card stack" id="health" hidden>
+<div class="row"><h2>System health</h2><small>Jan 15, 2027 · Pacific time</small></div>
+<div id="healthRows"></div>
+<p>Suspension is normal between visits. The external monitor checks for missing results even while the dashboard is asleep.</p>
+<a href="#transactions">Inspect account coverage →</a>
+</article>
+</section>
 </main>
-<footer>Offline mockup · No transactions, messages or reminders are sent. Reload to reset.</footer>
+<footer>Offline mockup · Use fictional data only. Entries stay in this tab and reset on reload.</footer>
 <script>
 'use strict';
 const el=id=>document.getElementById(id);
 const money=n=>(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-CA',{maximumFractionDigits:2});
 const signed=n=>(n>0?'+':'')+money(n);
 const pct=n=>(n>0?'+':'')+n.toFixed(2)+'%';
+// These fictional accounts come from the demo, never from production configuration.
+const example=new URLSearchParams(location.search).get('example');
+const pending=example==='waiting',quiet=example==='quiet',inbound=example==='incoming';
+const plan=!pending&&!quiet,outbound=plan&&!inbound;
+const startingBank=inbound?42000:quiet?30000:18000;
+let bank=startingBank,transit=pending?12000:0,imported=false;
+// Unit counts drive both the single-account and household reports.
+const fx=1.4;
+const quotes={
+ 'DLR.TO':[14,null],RBS2061Q:[10,10],VCN:[50,49.75],VTI:[250,249.50],XAW:[40,39.84],ZAG:[15,15.03]
+};
+const cadValue=(symbol,units)=>units*quotes[symbol][0]*(symbol==='VTI'?fx:1);
+const accounts=[
+ ['Alex','TFSA','10001010',0,{VCN:800}],
+ ['Alex','RRSP','10002020',1,{
+    ...(pending?{'DLR.TO':1000}:{}),RBS2061Q:quiet?720:1000,VTI:quiet?248:200,ZAG:inbound?3240:plan?2000:2400
+ },outbound?18600:0,plan?1000:0],
+ ['Alex','FHSA','10005050',0,{XAW:500}],
+ ['Alex','Margin','10006060',2,{VCN:40}],
+ ['Alex','Saven HISA','10004040',2,{}],
+ ['Casey','TFSA','20001010',0,{XAW:750}],
+ ['Casey','RRSP','20002020',1,{VTI:100}],
+ ['Casey','Spousal RRSP','20007070',1,{VTI:60}],
+ ['Casey','RESP','20008080',1,{VTI:40}],
+ ['Casey','FHSA','20005050',0,{VCN:400}],
+ ['Casey','Margin','20003030',2,{VCN:inbound?80:320},outbound?100:0,outbound?8500:0],
+ ['Example Ltd.','Corporate margin','30009090',2,{VCN:40}]
+].map(([owner,type,number,group,positions,cad=0,usd=0],i)=>{
+ const symbols=Object.keys(positions);
+ const value=type==='Saven HISA'?bank:symbols.reduce((v,s)=>v+cadValue(s,positions[s]),cad+usd*fx);
+ return {id:i+1,owner,type,number,value,group,positions,symbols:symbols.join(', '),cad,usd,
+   taxable:/margin/i.test(type),label:owner+' · '+type+' · '+number,weight:value/[110000,200000,50000][group]};
+});
+const savings=accounts.find(a=>a.type==='Saven HISA');
+const linked=accounts.find(a=>a.type==='Margin'&&a.owner==='Casey');
+if(pending)linked.weight+=transit/50000;
+const accountList=['overviewAccount','scope','filter'];
+for(const id of accountList){
+ const picker=el(id);
+ picker.add(new Option('Household','0'));
+ for(const owner of new Set(accounts.map(a=>a.owner))){
+   const group=document.createElement('optgroup');group.label=owner;
+   accounts.filter(a=>a.owner===owner).forEach(a=>group.append(new Option(a.label,a.id)));
+   picker.append(group);
+ }
+}
+const currentAccount=n=>accounts.find(a=>a.id===Number(n));
 const data=[
  [[34,36],[6,48],[6,49],[6,62],[7,77],[7,90],[7,105]],
  [[60,69],[14,103],[12,97],[12,124],[12,150],[12,175],[10,196]],
@@ -232,24 +442,30 @@ const january=[
  {day:7,account:1,amount:-3000},
  {day:11,account:2,amount:2000}
 ];
-const flows=data.flatMap((rows,k)=>rows.map(([n],i)=>({year:years[i],day:1,account:k+1,amount:n*1000})))
- .filter(f=>f.amount).concat(january.map(f=>({...f,year:2027})));
+// Split the historical example totals among account fixtures.
+const flows=accounts.flatMap(a=>data[a.group].map(([v],i)=>({
+  year:years[i],day:1,account:a.id,amount:Math.round(v*100000*a.weight)/100
+}))).filter(f=>f.amount).concat(january.map(f=>({...f,year:2027})));
+if(pending)flows.push({year:2027,day:14,account:linked.id,amount:-transit,type:'Internal transfer',internal:true});
 // Solve the sample's dated cash flows over the requested period, or per year for lifetime.
-function sampleRate(opening,closing,entries,days){
+function sampleRate(opening,closing,entries,days,openingDays=days){
  let low=-0.5,high=1;
  for(let k=0;k<60;k++){
    const r=(low+high)/2;
    const future=entries.reduce((v,f)=>v+f.amount*(1+r)**((Date.UTC(2027,0,15)-Date.UTC(f.year,0,f.day))/86400000/days),0);
-   if(opening*(1+r)+future>closing)high=r;else low=r;
+   if(opening*(1+r)**(openingDays/days)+future>closing)high=r;else low=r;
  }
  return low*100;
 }
+const inScope=(f,id)=>id?f.account===id:!f.internal;
+const householdValue=()=>accounts.reduce((sum,a)=>sum+a.value,transit);
 function records(account){
  let opening=0,net=0;
  return years.map((year,i)=>{
-   const entries=flows.filter(f=>f.year===year&&(!account||f.account===account));
+   const entries=flows.filter(f=>f.year===year&&inScope(f,account));
    const flow=entries.reduce((v,f)=>v+f.amount,0);
-   const closing=data.reduce((v,d,k)=>account&&account!==k+1?v:v+(year===2027?[110,200,50][k]:d[i][1])*1000,0);
+   const a=currentAccount(account);
+   const closing=year===2027?(a?a.value:householdValue()):a?Math.round(data[a.group][i][1]*100000*a.weight)/100:data.reduce((v,d)=>v+d[i][1]*1000,0);
    net+=flow;
    const gain=closing-opening-flow,rate=year===2027?sampleRate(opening,closing,entries,14):100*gain/(opening+flow);
    const row={year,opening,flow,gain,closing,net,rate};
@@ -257,53 +473,137 @@ function records(account){
    return row;
  });
 }
-const total=records(0),latest=total.at(-1);
-el('deposits').textContent=money(latest.net);
-el('gain').textContent=signed(latest.closing-latest.net);
-el('lifetime').textContent=pct(sampleRate(0,latest.closing,flows,365));
-el('ytdRate').textContent=pct(latest.rate)+' return';
-const openingPoint={closing:latest.opening,net:latest.opening,label:'Jan 1 open'};
-const daily=[350000,350000,350000,356700,354600,354200,353900,356750,356750,356750,362100,364200,361700,359180,360000]
- .map((closing,i)=>{
-   const net=january.reduce((v,f)=>f.day<=i+1?v+f.amount:v,latest.opening);
-   return {closing,net,high:i===11?365000:closing,label:'Jan '+(i+1)};
+const marketPath=[0,0,0,700,-1400,-1800,900,3750,3750,3750,7100,9200,6700,4180,5000];
+function scopedHistory(id){
+ const total=records(id),latest=total.at(-1),entries=flows.filter(f=>inScope(f,id));
+ const openingSavings=records(savings.id).at(-1).opening;
+ const movements=entries.filter(f=>f.year===2027);
+ const openingPoint={closing:latest.opening,net:latest.opening,label:'Jan 1 open'};
+ const daily=marketPath.map((gain,i)=>{
+   const day=i+1;
+   const net=movements.reduce((v,f)=>f.day<=day?v+f.amount:v,latest.opening);
+   // Distribute the fictional daily movements across broker accounts. Savings
+   // changes only on statement dates. The last mark matches account holdings.
+   const accrual=startingBank-openingSavings;
+   const interest=day>=12?accrual:0;
+   const share=latest.opening/(350000-openingSavings);
+   const progress=i/14;
+   let earned=gain;
+   if(id===savings.id)earned=interest;
+   else if(id)earned=share*(gain-interest)+progress*(latest.gain-share*(5000-accrual));
+   const closing=day===15?latest.closing:Math.round((net+earned)*100)/100;
+   const high=day===12?closing+(id===savings.id?0:id?800*share:800):closing;
+   return {closing,net,high,label:'Jan '+day,date:'2027-01-'+String(day).padStart(2,'0')};
  });
-el('flowDates').innerHTML=january.map(f=>'<button data-day="'+f.day+'">Jan '+f.day+' · '+signed(f.amount)+'</button>').join('');
-let ytd=false;
+ const observations=[
+   ...total.slice(0,-1).map(r=>({date:r.year+'-12-31',closing:r.closing})),
+   ...Object.keys(samples).map(date=>({date,closing:sampledValue(date,id)})),
+   ...daily
+ ].sort((a,b)=>a.date.localeCompare(b.date));
+ return {total,latest,entries,movements,openingPoint,daily,observations};
+}
+function updateMetrics(id){
+ const {latest,entries,movements,observations}=scopedHistory(id);
+ const peak=observations.reduce((best,t)=>(t.high??t.closing)>(best.high??best.closing)?t:best);
+ const high=peak.high??peak.closing;
+ const label=id?'Account':'Portfolio';
+ el('valueLabel').textContent=el('seriesLabel').textContent=label+' value';
+ el('growthLabel').textContent=label+' growth';
+ el('portfolioTotal').textContent=money(latest.closing);
+ el('ytdGain').textContent=signed(latest.gain);
+ el('ytdGain').className=latest.gain<0?'down':'up';
+ el('deposits').textContent=money(latest.net);
+ el('gain').textContent=signed(latest.closing-latest.net);
+ el('lifetime').textContent=pct(sampleRate(0,latest.closing,entries,365));
+ el('ytdRate').textContent=pct(latest.rate)+' return';
+ el('peakDate').textContent='All-time high · '+dateLabel(peak.date);
+ el('peakValue').textContent=money(high);
+ el('drawdown').textContent=signed(latest.closing-high)+' ('+pct(100*(latest.closing/high-1))+')';
+ el('drawdown').className=latest.closing<high?'down':'';
+ el('flowDates').innerHTML=movements.map(f=>'<button data-day="'+f.day+'">Jan '+f.day+' · '+signed(f.amount)+'</button>').join('');
+}
+// Additional fictional observations provide exact opening values for the
+// trailing periods. Missing boundaries stay unavailable in the preview.
+const samples={
+ '2022-01-15':[53800,155000,39500],
+ '2024-01-15':[68000,135000,43000],
+ '2026-01-15':[98000,183000,48000],
+ '2026-10-15':[101000,191000,48000],
+ '2026-11-15':[102000,193000,48000],
+ '2026-12-15':[104000,197000,49000]
+};
+const flowDay=f=>f.year+'-01-'+String(f.day).padStart(2,'0');
+const bounds={'1M':'2026-12-15','3M':'2026-10-15','1Y':'2026-01-15','3Y':'2024-01-15','5Y':'2022-01-15'};
+const dateLabel=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
+const sampledValue=(date,scope)=>scope?samples[date][currentAccount(scope).group]*currentAccount(scope).weight:samples[date].reduce((sum,v)=>sum+v,0);
+const options=scopedHistory(0).observations.map(r=>'<option value="'+r.date+'">'+dateLabel(r.date)+'</option>').join('');
+el('chartFrom').innerHTML=el('chartTo').innerHTML=options;
+el('chartFrom').value='2026-12-15';el('chartTo').value='2027-01-15';
+function boundedPoints(first,last,{entries,observations}){
+ const rows=observations.filter(r=>r.date>=first&&r.date<=last);
+ return rows.map(row=>{
+   const net=entries.reduce((v,f)=>flowDay(f)>first&&flowDay(f)<=row.date?v+f.amount:v,rows[0].closing);
+   return {...row,net,high:row.high??row.closing,label:dateLabel(row.date)};
+ });
+}
+let period='Lifetime';
 function growth(){
  const host=el('growth'),width=host.clientWidth;
  if(!width)return;
- const points=ytd?[openingPoint,...daily]:total.map(r=>({...r,label:r.year===2027?'Jan 15, 2027':String(r.year)}));
- const end=points.length-1;
- const bottom=ytd?348000:0,top=ytd?368000:400000;
- const x=i=>50+(width-74)*i/end,y=n=>204-180*(n-bottom)/(top-bottom);
- el('dateNote').textContent=ytd?'Daily values · Jan 1–15, 2027':'Year-end snapshots · Latest point on January 15';
- el('baseline').textContent=ytd?'Jan 1 balance + deposits − withdrawals':'Net contributions';
- el('lifetimeTotals').hidden=ytd;
- el('ytdTotals').hidden=!ytd;
- el('flowDates').hidden=!ytd;
- el('ytdTotals').innerHTML=[['Latest',latest.closing],['Daily low',Math.min(...daily.map(r=>r.closing))],['High · intraday',Math.max(...daily.map(r=>r.high))],['Net deposits',latest.flow],['YTD gain',latest.gain]].map(([name,n])=>'<div><small>'+name+'</small><h3>'+money(n)+'</h3></div>').join('');
+ const history=scopedHistory(+el('overviewAccount').value);
+ const {openingPoint,daily,total,entries}=history;
+ const ytd=period==='YTD',lifetime=period==='Lifetime',custom=period==='Custom';
+ const first=custom?el('chartFrom').value:bounds[period],last=custom?el('chartTo').value:'2027-01-15';
+ const points=ytd?[openingPoint,...daily]:lifetime?total.map(r=>({...r,label:r.year===2027?'Jan 15, 2027':String(r.year)})):boundedPoints(first,last,history);
+ const end=points.length-1,final=points[end];
+ const values=points.flatMap((t,i)=>[t.net,t.closing,t.high??t.closing,t.closing-(!lifetime&&i?t.net-points[i-1].net:0)]);
+ const floor=lifetime?0:Math.min(...values),ceiling=Math.max(...values);
+ const step=Math.max(1,(ceiling-floor)/3);
+ const digit=10**Math.floor(Math.log10(step));
+ const unit=Math.ceil(step/digit)*digit;
+ const bottom=Math.floor(floor/unit)*unit,top=bottom+4*unit;
+ const dated=!ytd&&!lifetime;
+ const dateX=day=>50+(width-80)*(Date.parse(day)-Date.parse(first))/(Date.parse(last)-Date.parse(first));
+ const x=i=>dated?dateX(points[i].date):50+(width-80)*i/end,y=n=>204-180*(n-bottom)/(top-bottom);
+ el('dateNote').textContent=ytd?'Daily values · Jan 1–15, 2027':lifetime?'Year-end snapshots · Latest point on January 15':dateLabel(first)+' – '+dateLabel(last)+' · Recorded snapshots';
+ el('baseline').textContent=lifetime?'Net contributions':(ytd?'Jan 1':'Opening')+' balance + deposits − withdrawals';
+ el('lifetimeTotals').hidden=!lifetime;
+ el('ytdTotals').hidden=lifetime;
+ el('flowDates').hidden=!ytd||!history.movements.length;
+ const observed=ytd?daily:points;
+ const facts=[['Latest',final.closing],[ytd?'Daily low':'Low',Math.min(...observed.map(r=>r.closing))],[ytd?'High · intraday':'High',Math.max(...observed.map(r=>r.high))],['Net flows',final.net-points[0].net],[ytd?'YTD gain':'Gain / loss',final.closing-final.net]];
+ el('ytdTotals').innerHTML=facts.map(([name,n])=>'<div><small>'+name+'</small><h3>'+money(n)+'</h3></div>').join('');
  let out='<svg height="236" aria-hidden="true">';
  for(let j=0;j<=4;j++){
    const value=bottom+j*(top-bottom)/4,pos=y(value);
-   out+='<path stroke="var(--line)" d="M50 '+pos+'H'+(width-12)+'"/><text fill="var(--muted)" x="43" y="'+(pos+4)+'" text-anchor="end">$'+(value/1000)+'k</text>';
+   out+='<path stroke="var(--line)" d="M50 '+pos+'H'+(width-12)+'"/><text fill="var(--muted)" x="43" y="'+(pos+4)+'" text-anchor="end">$'+(unit>=1000?(value/1000)+'k':value.toLocaleString('en-CA'))+'</text>';
  }
  for(const key of ['closing','net']){
    const path=points.map((t,i)=>{
      // Move both lines by the same amount on the posting date. Only market movement slopes.
-     const flow=ytd&&i?t.net-points[i-1].net:0;
-     const step=flow?x(i)+','+y(t[key]-flow)+' ':'';
+     const flow=!lifetime&&i?t.net-points[i-1].net:0;
+     // Sparse history can have a January deposit between valuation dates.
+     // Step the comparison on its actual date without inventing a portfolio mark.
+     let step=flow?x(i)+','+y(t[key]-flow)+' ':'';
+     if(dated&&flow){
+       const day=flowDay(entries.find(f=>flowDay(f)>points[i-1].date&&flowDay(f)<=t.date));
+       if(day!==t.date)step=key==='net'?dateX(day)+','+y(t.net-flow)+' '+dateX(day)+','+y(t.net)+' ':'';
+     }
      return step+x(i)+','+y(t[key]);
    }).join(' '),color=key==='closing'?'var(--teal)':'var(--blue)';
    if(key==='closing')out+='<polygon points="50,204 '+path+' '+x(end)+',204" fill="var(--mint)" opacity=".58"/>';
    out+='<polyline fill="none" stroke-linejoin="round" stroke="'+color+'" stroke-width="'+(key==='net'?2:3)+'" stroke-dasharray="'+(key==='net'?'6 5':'none')+'" points="'+path+'"/>';
    points.forEach((t,i)=>{
-     if(ytd&&key==='net'&&i&&t.net===points[i-1].net)return;
-     out+='<circle cx="'+x(i)+'" cy="'+y(t[key])+'" r="'+(ytd&&key==='closing'?2.6:3.7)+'" fill="'+color+'"/>';
+     if(!lifetime&&key==='net'&&i&&t.net===points[i-1].net)return;
+     out+='<circle cx="'+x(i)+'" cy="'+y(t[key])+'" r="'+(!lifetime&&key==='closing'?2.6:3.7)+'" fill="'+color+'"/>';
    });
  }
- const ticks=ytd?(width>450?[0,4,7,11,15]:[0,7,15]):(width>440?years.map((_,i)=>i):[0,3,5,7]);
- for(const i of ticks)out+='<text x="'+x(i)+'" y="226" fill="var(--muted)" text-anchor="middle">'+(ytd?points[i].label:i===end?'YTD':points[i].year)+'</text>';
+ const ticks=dated?[0,end]:ytd?(width>450?[0,4,7,11,15]:[0,7,15]):(width>440?years.map((_,i)=>i):[0,3,5,7]);
+ for(const i of ticks){
+   const label=lifetime?(i===end?'YTD':points[i].year):points[i].label;
+   const anchor=dated?(i===0?'start':'end'):'middle';
+   out+='<text x="'+x(i)+'" y="226" fill="var(--muted)" text-anchor="'+anchor+'">'+label+'</text>';
+ }
  host.innerHTML=out+'<path id="hair" stroke="var(--muted)" stroke-dasharray="3 3"/><circle id="spot" r="5" fill="var(--teal)" stroke="white" stroke-width="2"/></svg>';
  host.setAttribute('aria-valuemax',end);
  function inspect(index){
@@ -312,14 +612,17 @@ function growth(){
    el('spot').setAttribute('cx',x(i));
    el('spot').setAttribute('cy',y(point.closing));
    const label=point.label+' · '+money(point.closing)+' value · '+money(point.net)+
-     (ytd?' without gains or losses · '+signed(point.closing-point.net)+' YTD gain/loss':' contributed');
+     (!lifetime?' without gains or losses · '+signed(point.closing-point.net)+(ytd?' YTD':'')+' gain/loss':' contributed');
    el('reading').textContent=label;
    for(const b of el('flowDates').children)b.setAttribute('aria-pressed',ytd&&Number(b.dataset.day)===i);
    host.setAttribute('aria-valuenow',i);
    host.setAttribute('aria-valuetext',label);
  }
  el('flowDates').onclick=e=>{if(e.target.dataset.day)inspect(Number(e.target.dataset.day))};
- host.onpointerdown=host.onpointermove=e=>inspect(Math.round((e.clientX-host.getBoundingClientRect().left-50)*end/(width-74)));
+ host.onpointerdown=host.onpointermove=e=>{
+   const px=e.clientX-host.getBoundingClientRect().left;
+   inspect(points.reduce((nearest,_,i)=>Math.abs(px-x(i))<Math.abs(px-x(nearest))?i:nearest,0));
+ };
  host.onpointerleave=e=>{if(e.pointerType==='mouse')inspect(end)};
  host.onkeydown=e=>{
    const i=Number(host.getAttribute('aria-valuenow'));
@@ -328,26 +631,68 @@ function growth(){
  };
  inspect(end);
 }
-for(const id of ['lifetimeView','ytdView'])el(id).onclick=()=>{
- ytd=id==='ytdView';
- el('lifetimeView').setAttribute('aria-pressed',!ytd);
- el('ytdView').setAttribute('aria-pressed',ytd);
+function selectPeriod(next){
+ period=next;
+ el('customDates').hidden=period!=='Custom';
+ for(const b of el('ranges').children)b.setAttribute('aria-pressed',b.textContent===period);
+ for(const opt of el('chartFrom').options)opt.disabled=opt.value>=el('chartTo').value;
+ for(const opt of el('chartTo').options)opt.disabled=opt.value<=el('chartFrom').value;
  growth();
-};
+}
+el('ranges').onclick=e=>{if(e.target.tagName==='BUTTON')selectPeriod(e.target.textContent)};
+el('chartFrom').onchange=el('chartTo').onchange=()=>selectPeriod('Custom');
 new ResizeObserver(growth).observe(el('growth'));
 let year=2026;
 function performanceView(){
- const rows=records(el('scope').selectedIndex),scale=Math.min(76/Math.max(...rows.map(r=>r.rate)),18/Math.abs(Math.min(-1,...rows.map(r=>r.rate))));
+ const rows=records(Number(el('scope').value)),scale=Math.min(76/Math.max(...rows.map(r=>r.rate)),18/Math.abs(Math.min(-1,...rows.map(r=>r.rate))));
  el('returns').innerHTML=rows.map(r=>'<button data-year="'+r.year+'" aria-pressed="'+(year===r.year)+'" class="'+(r.rate<0?'down':'up')+'">'+(r.rate>0?'+':'')+r.rate.toFixed(1)+'%<div><i style="height:'+Math.abs(scale*r.rate)+'%;bottom:'+(r.rate<0?20+scale*r.rate:20)+'%"></i></div>'+(r.year===2027?'YTD':r.year)+'</button>').join('');
+ const account=Number(el('scope').value);
+ const entries=flows.filter(f=>inScope(f,account)),closing=rows.at(-1).closing;
+ const horizon=key=>sampleRate(sampledValue(bounds[key],account),closing,entries.filter(f=>flowDay(f)>bounds[key]),365,(Date.UTC(2027,0,15)-Date.parse(bounds[key]))/86400000);
+ const rates=[['YTD',rows.at(-1).rate],['1 year',horizon('1Y')],['3 years',horizon('3Y')],['5 years',horizon('5Y')],['10 years',null],['Lifetime',sampleRate(0,closing,entries,365)]];
+ el('horizons').innerHTML=rates.map(([name,rate])=>'<div><small>'+name+'</small><b>'+(rate===null?'—':pct(rate))+'</b></div>').join('');
+ el('annualCsv').onclick=()=>exportRows('annual-performance',[['Account','Through','Opening CAD','Net flows CAD','Gain CAD','Closing CAD','Return %'],...rows.map(r=>[el('scope').selectedOptions[0].text,r.year===2027?'2027-01-15':r.year+'-12-31',r.opening,r.flow,r.gain,r.closing,r.rate.toFixed(4)])]);
  const r=rows.find(r=>r.year===year);
  el('yearDetail').innerHTML='<div class="row">'+[['Year',r.year],['Opening',money(r.opening)],['Net flows',signed(r.flow)],['Gain / loss',signed(r.gain)],['Closing',money(r.closing)],['Return',pct(r.rate)]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'<a id="drill" href="#transactions">See flows →</a></div>';
- el('drill').onclick=()=>{el('filter').selectedIndex=el('scope').selectedIndex;el('period').value=year;ledger()};
+ el('drill').onclick=()=>{el('kind').value='Contributions and withdrawals';el('period').value=year;ledger()};
  el('annual').innerHTML=rows.reverse().map(t=>'<tr><td>'+t.year+(t.year===2027?' YTD':'')+'</td><td>'+money(t.opening)+'</td><td>'+signed(t.flow)+'</td><td>'+signed(t.gain)+'</td><td>'+money(t.closing)+'</td><td class="'+(t.rate<0?'down':'up')+'">'+pct(t.rate)+'</td></tr>').join('');
 }
-el('scope').onchange=performanceView;
+
 el('returns').onclick=e=>{const b=e.target.closest('button');if(b){year=+b.dataset.year;performanceView();el('returns').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
-// Three distinct sample portfolios, each worth $360,000. No live planner calls.
-const fx=1.4;
+// All sample portfolios are worth $360,000. No live planner calls.
+// Intraday moves in percent for the fictional holdings with quote history.
+const paths={VCN:[0,.12,.08,.22,.34,.28,.4,.38,.5],VTI:[0,-.22,-.05,.07,.03,.25,.18,.2],XAW:[0,.1,-.1,.25,.3,.22,.42,.4],ZAG:[0,.03,-.12,-.03,-.23,-.17,-.2]};
+function spark(name){
+ const a=paths[name];
+ if(!a)return '—';
+ const points=a.map((v,i)=>i*86/(a.length-1)+','+(18-v*30)).join(' ');
+ return '<svg class="mini" viewBox="-2 0 90 30" aria-label="Intraday trend"><path d="M0 18H86" stroke="var(--line)"/><polyline points="'+points+'" fill="none" stroke="'+(a.at(-1)<0?'var(--rust)':'var(--teal)')+'" stroke-width="2"/></svg>';
+}
+function sortHoldings(id,rows,keys){
+ const table=el(id).querySelector('table');
+ const body=table.tBodies[0],heads=[...table.tHead.rows[0].cells];
+ const original=[...body.rows].slice(0,rows.length);
+ let sorted=-1,ascending=true;
+ heads.forEach((th,col)=>{
+   if(!keys[col])return;
+   const title=th.textContent;
+   th.innerHTML='<button type="button">'+title+' <span aria-hidden="true">↕</span></button>';
+   const button=th.querySelector('button');
+   button.onclick=()=>{
+     ascending=sorted===col?!ascending:col===0;sorted=col;
+     for(const h of heads){h.removeAttribute('aria-sort');if(h.querySelector('span'))h.querySelector('span').textContent='↕'}
+     th.setAttribute('aria-sort',ascending?'ascending':'descending');
+     button.querySelector('span').textContent=ascending?'↑':'↓';
+     const field=keys[col];
+     const order=rows.map((r,i)=>i).sort((i,j)=>{
+       const a=rows[i][field],b=rows[j][field];
+       if(a==null||b==null)return Number(a==null)-Number(b==null);
+       return (ascending?1:-1)*(typeof a==='string'?a.localeCompare(b):a-b);
+     });
+     body.prepend(...order.map(i=>original[i]));
+   };
+ });
+}
 const targets={RBS2061Q:2,VCN:22,VTI:43.5,XAW:14,ZAG:10,Saven:8.5,CAD:0,USD:0};
 const amount=n=>n.toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
 const tag=(label,cls='')=>'<span class="flag '+cls+'">'+label+'</span>';
@@ -369,35 +714,29 @@ function allocation(values,projected=false){
  const accuracy=(100-distance/2).toFixed(1)+'%';
  const visible=lines.filter(l=>l.value||l.target).sort((a,b)=>Number(!a.target)-Number(!b.target)||b.drift-a.drift);
  const rows=visible.map(({name,target,value,weight,drift})=>{
-   const status=Math.abs(drift)<0.5?tag('OK'):drift>0?tag('OVER','over'):tag('UNDER','warn');
+   const status=Math.abs(drift)<threshold?tag('OK'):drift>0?tag('OVER','over'):tag('UNDER','warn');
    const bar='<div class="meter"><div style="width:'+weight*2+'%"></div><i style="left:'+target*2+'%"></i></div>';
    return [name,money(value),bar,target.toFixed(1)+'%',weight.toFixed(1)+'%',(drift>0?'+':'')+drift.toFixed(1)+' pp',status];
  });
  const html=gridTable(['Holding','Value (CAD)','Weights','Target',projected?'Projected':'Current','Drift','Status'],rows);
- return {accuracy,html:'<small>Bars show '+(projected?'projected':'current')+' weights. Markers show targets. Tolerance ±0.5 percentage points.</small>'+html+'<small class="sub">Portfolio '+money(sum)+' CAD'+(values.DLR?' · '+money(values.DLR)+' DLR excluded from trades and counted as unallocated.':'')+'</small>'};
+ return {accuracy,html:'<small>Bars show '+(projected?'projected':'current')+' weights. Markers show targets. Tolerance ±'+threshold+' percentage points.</small>'+html+'<small class="sub">Portfolio '+money(sum)+' CAD'+(values.DLR?' · '+money(values.DLR)+' DLR excluded from trades and counted as unallocated.':'')+'</small>'};
 }
-function report(){
- // Alternative fixtures are linked from the design spec only.
- const example=new URLSearchParams(location.search).get('example');
- const pending=example==='waiting',quiet=example==='quiet',plan=!pending&&!quiet;
- // Both active examples total $360,000. One sends excess cash to savings,
- // the other buys with a savings withdrawal and converts sale proceeds.
- const inbound=example==='incoming',outbound=plan&&!inbound;
- const cad=outbound?18700:0,usd=outbound?9500:plan?1000:0;
- const bank=inbound?42000:quiet?30000:18000,transit=pending?12000:0;
- const holdings=[
-   ['RBS2061Q',quiet?720:1000,10,10],
-   ['VCN',inbound?1360:1600,50,49.75],
-   ['VTI',quiet?448:400,250,249.50],
-   ['XAW',1250,40,39.84],
-   ['ZAG',inbound?3240:plan?2000:2400,15,15.03]
- ];
- if(pending)holdings.unshift(['DLR.TO',1000,14,null]);
- const values={Saven:bank+transit,CAD:cad,USD:usd*fx};
+function positionsFor(visible){
+ const cad=visible.reduce((v,a)=>v+a.cad,0),usd=visible.reduce((v,a)=>v+a.usd,0);
+ const holdings=[];
+ for(const [symbol,[price,prior]] of Object.entries(quotes)){
+   const qty=visible.reduce((v,a)=>v+(a.positions[symbol]||0),0);
+   if(qty)holdings.push([symbol,qty,price,prior]);
+ }
+ return {cad,usd,holdings};
+}
+function renderPositions(a){
+ const visible=a?[a]:accounts;
+ const {cad,usd,holdings}=positionsFor(visible);
  let change=0,prev=0,invested=0;
+ const sortRows=[];
  const holdingRows=holdings.map(([name,qty,price,prior])=>{
    const us=name==='VTI',multiplier=qty*(us?fx:1),value=price*multiplier;
-   values[name==='DLR.TO'?'DLR':name]=value;
    invested+=value;
    let day='Unavailable';
    if(prior){
@@ -405,14 +744,54 @@ function report(){
      change+=profit;prev+=prior*multiplier;
      day='<span class="'+(profit<0?'down':profit>0?'up':'')+'">'+signed(profit)+' ('+pct(100*(price-prior)/prior)+')</span>';
    }
-   return [name,qty.toLocaleString('en-CA'),(us?'US$':'$')+amount(price),money(value),day];
+   sortRows.push({name,qty,price,value,profit:prior?(price-prior)*multiplier:null});
+   return [name,spark(name),qty.toLocaleString('en-CA'),(us?'US$':'$')+amount(price),money(value),day];
  });
- const dayText=signed(change)+' ('+pct(100*change/prev)+')';
- el('dayChange').textContent=dayText+' today';
- if(cad)holdingRows.push(['Cash CAD','—','—',money(cad),'—']);
- if(usd)holdingRows.push(['Cash USD','—','US'+money(usd),money(usd*fx),'—']);
- holdingRows.push(['Saven HISA','—','—',money(bank),'—']);
- if(transit)holdingRows.push(['Cash in transit','—','—',money(transit),'—']);
+ const dayText=prev?signed(change)+' ('+pct(100*change/prev)+')':'—';
+ el('dayChange').textContent=prev?dayText+' today':a===savings?'Last activity · '+el('bankStamp').textContent:'Daily change unavailable';
+ el('dayChange').className=change>0?'up':change<0?'down':'';
+ if(cad)holdingRows.push(['Cash CAD','—','—','—',money(cad),'—']);
+ if(usd)holdingRows.push(['Cash USD','—','—','US'+money(usd),money(usd*fx),'—']);
+ if(!a||a===savings)holdingRows.push(['Saven HISA','—','—','—',money(bank),'—']);
+ if(!a&&transit)holdingRows.push(['Cash in transit','—','—','—',money(transit),'—']);
+ let html=panel('holdings','Portfolio holdings',gridTable(
+   ['Symbol','Intraday','Shares / units','Price','Value (CAD)','Day P&L (CAD)'],holdingRows,
+   ['Total','','', 'USD/CAD 1.4000',money(a?a.value:householdValue()),dayText])+
+   (a===savings?'':'<small class="sub">Day change uses positions with a previous close. Cash, savings and transfer amounts are excluded.</small>'),tag(a===savings?el('bankStamp').textContent:'Jan 15 · 2:00 pm PT'));
+ const rows=visible.map(a=>[
+   a.owner,a.type,a.number,money(a.value),a===savings?'—':money(a.cad),a===savings?'—':'US'+money(a.usd),
+   a.symbols?a.symbols.split(',').length+' · '+a.symbols:'<a href="#savenImport">Upload CSV</a>'
+ ]);
+ if(!a&&transit)rows.push(['In transit','To Saven',savings.number,money(transit),'—','—','—']);
+ html+=panel('accounts','Account summary',gridTable(['Owner','Account','Number','Value (CAD)','Cash CAD','Cash USD','Positions'],rows,
+ a?null:['Total','','',money(householdValue()),money(cad),'US'+money(usd),money(invested)+' CAD'],6)+
+ (a?'':'<small class="sub">Select an account to see its holdings and returns. Savings and transfers in transit are outside brokerage buying power.</small>'),
+ '<button id="valuationCsv" class="csv">Export CSV</button>');
+ el('positions').innerHTML=html;
+ sortHoldings('holdings',sortRows,['name',null,'qty','price','value','profit']);
+ el('accounts').querySelectorAll('tbody tr').forEach((row,i)=>{
+   if(a)return;
+   const item=visible[i];if(!item)return;
+   if(i&&item.owner!==visible[i-1].owner)row.classList.add('ownerStart');
+   const link=document.createElement('button');link.className='inlineLink';link.textContent=item.type;
+   link.onclick=()=>{setScope(item.id);window.scrollTo(0,0)};
+   row.cells[1].replaceChildren(link);
+ });
+ el('valuationCsv').onclick=()=>exportRows('account-values',[['Date','Owner','Type','Account','Value CAD','Cash CAD','Cash USD'],...rows.map(r=>['2027-01-15',...r.slice(0,3),...r.slice(3,6).map(v=>v==='—'?'':v.replace(/[^0-9.-]/g,''))])]);
+ if(a){
+   const mix=holdings.map(([name,qty])=>[name,cadValue(name,qty)]);
+   if(cad||usd||a===savings)mix.push([a===savings?'Savings':'Cash',a===savings?bank:cad+usd*fx]);
+   el('mixCard').innerHTML='<h2>Account mix</h2>'+
+     mix.sort((x,y)=>y[1]-x[1]).map(([name,value])=>'<div class="line"><span>'+name+'</span><b>'+(100*value/a.value).toFixed(1)+'%</b></div>').join('')+
+     '<div class="choices"><a href="#performance">Performance →</a><a href="#transactions">Transactions →</a></div>'+
+     '<button id="allAccounts">All accounts</button>';
+   el('allAccounts').onclick=()=>setScope(0);
+ }
+}
+function report(){
+ const {cad,usd,holdings}=positionsFor(accounts);
+ const values={Saven:bank+transit,CAD:cad,USD:usd*fx};
+ for(const [name,qty] of holdings)values[name==='DLR.TO'?'DLR':name]=cadValue(name,qty);
  const current=allocation(values);
  const projection=plan?allocation({...values,CAD:0,USD:0,
    VCN:values.VCN+(inbound?240*50:0),VTI:values.VTI+44*250*fx,
@@ -421,139 +800,538 @@ function report(){
  el('accuracy').textContent=current.accuracy;
  el('planStatus').textContent=plan?'Review suggested':pending?'In progress':'Within tolerance';
  el('planStatus').classList.toggle('warn',!quiet);
- el('planTeaser').textContent=inbound?'The plan uses savings and a bond sale to fund two purchases.':plan?'Cash is above target. The plan includes two purchases and a transfer to savings.':pending?'A conversion and a savings transfer are in progress. No new trades are suggested.':'Every holding is within its target range. No trades are suggested.';
+ el('planTeaser').textContent=inbound?'The plan uses savings and a bond sale to fund two purchases.':plan?'Cash is above target. The plan includes two purchases and a transfer to savings.':pending?(transit?'A conversion and a savings transfer are in progress.':'A conversion is in progress.'):'Every holding is within its target range. No trades are suggested.';
  el('planLink').textContent=plan?'Review plan →':pending?'Check progress →':'View allocation →';
  el('planHeadline').textContent=inbound?'3 proposed trades':plan?'2 proposed trades':pending?'Awaiting settlement':'Within tolerance';
  el('accuracyLabel').textContent=projection?'Allocation accuracy · current → projected':'Current allocation accuracy';
  el('planAccuracy').textContent=current.accuracy+(projection?' → '+projection.accuracy:'');
- const links=plan?[['redemption','Peakhill review'],['before','Before trading'],['trades','Trades'],
+ const links=plan?[['redemption','Redemption eligibility'],['before','Before trading'],['trades','Trades'],
    ...(outbound?[['after','After trading']]:[]),['projected','Projection']]:
-   pending?[['redemption','Peakhill sale blocked'],['temporary','DLR in progress'],['saven','Saven in transit']]:[];
+   pending?[['redemption','Redemption eligibility'],['temporary','DLR in progress'],...(transit?[['saven','Saven in transit']]:[])]:[];
  el('planLinks').innerHTML=links.length?links.map(([id,label])=>'<a href="#'+id+'">'+label+'</a>').join(''):'<p>No funding or trades needed.</p>';
- let html=panel('holdings','Portfolio holdings',gridTable(
-   ['Symbol','Shares / units','Price','Value (CAD)','Day P&L (CAD)'],holdingRows,
-   ['Total','', 'USD/CAD 1.4000','$360,000',dayText])+
-   '<small class="sub">Day change uses positions with a previous close. Cash, savings and transfer amounts are excluded.</small>',tag('Jan 15 · 2:00 pm PT'));
- const accounts=[
-  ['Alex','TFSA','…1010','$110,000','$0','US$0','2 · VCN, XAW'],
-  ['Alex','RRSP','…2020','$200,000',money(outbound?18600:0),'US'+money(plan?1000:0),(pending?'4 · DLR.TO, ':'3 · ')+'RBS2061Q, VTI, ZAG'],
-  ['Alex','Margin','…3030',money(inbound?8000:outbound?32000:20000),money(outbound?100:0),'US'+money(outbound?8500:0),'1 · VCN'],
-  ['Saven','HISA','…4040',money(bank),'—','—','—']
- ];
- if(transit)accounts.push(['In transit','To Saven','…4040',money(transit),'—','—','—']);
- html+=panel('accounts','Account summary',gridTable(['Owner','Type','Number','Value (CAD)','Cash CAD','Cash USD','Positions'],accounts,
- ['Total','','','$360,000',money(cad),'US'+money(usd),money(invested)+' CAD'],6)+
- '<small class="sub">Saven · Cached balance · Last activity Jan 13, 2027. Savings and cash in transit are outside brokerage buying power.</small>',
- '<button id="showNumbers" aria-pressed="false">Show broker numbers</button>');
- el('positions').innerHTML=html;
- html=panel('allocation','Current vs target allocation',current.html);
+ let html=panel('allocation','Current vs target allocation',current.html);
  const heading=(id,title)=>'<div id="'+id+'" class="row title"><h2>'+title+'</h2><a href="#rebalance">Back to plan ↑</a></div>';
  const transfer=(route,amount,status)=>panel('saven','Saven transfer',gridTable(
    ['Direction','Amount (CAD)','Status'],[[route,money(amount),status]],null,0),'','follow');
  const conversion=(id,account,direction,symbol,qty,price,total,note)=>panel(id,'Currency conversion',gridTable(
    ['Account','Direction','Buy','Shares','DLR price','Total incl. fee'],
    [[account,direction,symbol,qty,price,total]])+'<p class="sub">'+note+'</p>','','follow');
- const rrspFX=conversion('fx','RRSP …2020','CAD → USD','DLR.TO','1,000','$14.00','$14,010 → US$10,000',
+ const rrspFX=conversion('fx','Alex RRSP 10002020','CAD → USD','DLR.TO','1,000','$14.00','$14,010 → US$10,000',
    inbound?'Use the proceeds from the ZAG sale to fund the VTI purchase.':'Use existing RRSP cash to fund the VTI purchase.');
  const orders=(id,title,rows)=>panel(id,title,gridTable(
    ['Symbol','Action','Qty','Price','Est. value','Account','Funding'],rows,null,6),'','orders');
- const vti=['VTI',tag('BUY'),'44','US$250.00','US$11,000','RRSP …2020','Once converted USD is available'];
+ const vti=['VTI',tag('BUY'),'44','US$250.00','US$11,000','Alex RRSP 10002020','Once converted USD is available'];
  // A redemption review is independent of the funding sequence.
- if(!quiet)html+=panel('redemption','Redemption eligibility · Peakhill',gridTable(['Account','Symbol','Eligible / held','Next eligible','Action'],[
-   ['RRSP …2020','RBS2061Q',plan?'400 / 1,000':'0 / 1,000','Mar 1, 2027',plan?'Redeem 280 mature units':'Sell blocked · holding period']],null,4),
+ if(!quiet)html+=panel('redemption','Redemption eligibility',gridTable(['Account','Symbol','Eligible / held','Next eligible','Action'],[
+   ['Alex RRSP 10002020','RBS2061Q',plan?'400 / 1,000':'0 / 1,000','Mar 1, 2027',plan?'Redeem 280 mature units':'Sell blocked (12-month hold)']],null,4),
    '','follow');
  if(pending){
    html+=heading('progressHeading','In progress');
-   html+=panel('temporary','Temporary holding','<p>1,000 DLR.TO shares in Alex RRSP (…2020). Excluded from rebalancing during conversion.</p>',tag('Excluded','warn'),'follow');
-   html+=transfer('Margin …3030 → Saven …4040',12000,tag('In transit','warn'));
+   html+=panel('temporary','Temporary holding','<p>1,000 DLR.TO shares in Alex RRSP (10002020). Excluded from rebalancing during conversion.</p>',tag('Excluded','warn'),'follow');
+   if(transit)html+=transfer('Casey Margin 20003030 → Saven 10004040',transit,tag('In transit','warn')+' <a href="#savenImport">Upload CSV</a>');
  }
  if(plan){
    html+=heading('before','Before trading');
-   html+=inbound?transfer('Saven …4040 → Margin …3030',12000,'Funds the VCN purchase'):rrspFX;
+   html+=inbound?transfer('Saven 10004040 → Casey Margin 20003030',12000,'Funds the VCN purchase'):rrspFX;
  }
  if(inbound){
    html+=heading('trades','Recommended trades');
    html+=orders('sell','Sell',[
-     ['ZAG',tag('SELL','over'),'934','$15.00','$14,010','RRSP …2020','Funds the CAD → USD conversion']
+     ['ZAG',tag('SELL','over'),'934','$15.00','$14,010','Alex RRSP 10002020','Funds the CAD → USD conversion']
    ]);
    html+=rrspFX;
    html+=orders('buy','Buy',[
-     ['VCN',tag('BUY'),'240','$50.00','$12,000','Margin …3030','Once the Saven deposit arrives'],vti
+     ['VCN',tag('BUY'),'240','$50.00','$12,000','Casey Margin 20003030','Once the Saven deposit arrives'],vti
    ]);
  }else if(outbound){
    html+=orders('trades','Recommended trades',[
-     ['ZAG',tag('BUY'),'306','$15.00','$4,590','RRSP …2020','Available CAD after reserving $14,010 for FX'],vti
+     ['ZAG',tag('BUY'),'306','$15.00','$4,590','Alex RRSP 10002020','Available CAD after reserving $14,010 for FX'],vti
    ]);
    html+=heading('after','After trading');
-   html+=conversion('marginFX','Margin …3030','USD → CAD','DLR.U.TO','850','US$10.00','US$8,500 → $11,890',
+   html+=conversion('marginFX','Casey Margin 20003030','USD → CAD','DLR.U.TO','850','US$10.00','US$8,500 → $11,890',
      'Convert the remaining USD for the Saven transfer.');
-   html+=transfer('Margin …3030 → Saven …4040',11990,'Once converted CAD is available');
+   html+=transfer('Casey Margin 20003030 → Saven 10004040',11990,'Once converted CAD is available');
  }else{
    html+=panel('trades','Recommended trades','<p>No trades recommended.</p>');
  }
  if(projection)html+=panel('projected','Projected allocation',projection.html+
-   '<small class="sub">Includes the Saven transfer, all proposed trades and '+(inbound?'one $10 conversion fee':'two $10 conversion fees')+'. Peakhill units remain unchanged.</small>',
+   '<small class="sub">Includes the Saven transfer, all proposed trades and '+(inbound?'one $10 conversion fee':'two $10 conversion fees')+'.</small>',
    tag(current.accuracy+' → '+projection.accuracy));
+ if(version>1){
+   el('planHeadline').textContent='Updated rules · preview';
+   el('accuracyLabel').textContent='Current accuracy';el('planAccuracy').textContent=current.accuracy;
+   el('planTeaser').textContent='Targets changed. Review the new comparison.';el('planStatus').textContent='Updated rules';
+   el('planLinks').replaceChildren();
+   html=panel('allocation','Current vs target allocation',current.html)+'<p>New orders require a planner run in the hosted app.</p>';
+ }
  el('report').innerHTML=html;
  el('report').querySelectorAll('td:has(.meter)').forEach(td=>td.classList.add('meterCol'));
- el('showNumbers').onclick=e=>{
-   const reveal=e.target.getAttribute('aria-pressed')==='false';
-   e.target.setAttribute('aria-pressed',reveal);
-   e.target.textContent=reveal?'Hide broker numbers':'Show broker numbers';
-   el('accounts').querySelectorAll('tbody tr:nth-child(-n+3)').forEach((r,i)=>{r.cells[2].textContent=(reveal?'0000':'…')+accounts[i][2].slice(1)});
- };
 }
-report();
-el('period').innerHTML=[...years].reverse().map(y=>'<option>'+y+'</option>').join('');
+el('period').innerHTML='<option value="0">All years</option>'+[...years].reverse().map(y=>'<option>'+y+'</option>').join('');
+el('period').value=years.at(-1);
+function accountView(){
+ const a=currentAccount(el('overviewAccount').value);
+ el('accuracyCard').hidden=!!a;
+ el('mixCard').hidden=!a;
+ el('policyValues').hidden=!!a;
+ el('bankSource').hidden=!!a&&a!==savings;
+ document.querySelectorAll('.brokerSource').forEach(row=>row.hidden=a===savings);
+ document.querySelectorAll('.policySource').forEach(row=>row.hidden=!!a);
+ updateMetrics(a?.id||0);
+ renderPositions(a);
+ growth();
+}
+function setScope(n){
+ for(const id of accountList)el(id).value=String(n);
+ accountView();performanceView();ledger();coverage();
+}
+for(const id of accountList)el(id).onchange=e=>setScope(e.target.value);
+function exportRows(name,rows){
+ const csv=rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const otherActivity=[
+ {year:2027,day:5,account:2,type:'Dividend',amount:84.31},
+ {year:2027,day:12,account:savings.id,type:'Interest',amount:32.78}
+];
 function ledger(){
- const n=el('filter').selectedIndex,y=+el('period').value;
- el('ledger').innerHTML=flows.filter(f=>f.year===y&&(!n||n===f.account)).map(f=>'<tr><td>Jan '+f.day+', '+y+'</td><td>'+['TFSA','RRSP','Margin + savings'][f.account-1]+'</td><td>'+(y===2027?'Broker':'Import')+'</td><td>'+(f.amount<0?'Withdrawal':'Contribution')+'</td><td>'+signed(f.amount)+'</td></tr>').join('');
- if(!el('ledger').children.length)el('ledger').innerHTML='<tr><td colspan="5">No external flows for this period.</td></tr>';
- el('net').textContent='Net '+signed(records(n)[y-2020].flow);
+ const n=Number(el('filter').value),y=+el('period').value,kind=el('kind').value;
+ const all=[...flows,...otherActivity,...securityEntries];
+ const activity={
+   'All activity':all,
+   'Contributions and withdrawals':flows.filter(f=>n||!f.internal),
+   'Buys and sells':securityEntries.filter(f=>['Buy','Sell'].includes(f.type)),
+   'Needs review':securityEntries.filter(f=>f.review)
+ }[kind];
+ const selected=activity.filter(f=>(!y||f.year===y)&&(!n||n===f.account))
+   .sort((a,b)=>(b.date||flowDay(b)).localeCompare(a.date||flowDay(a)));
+ const source=f=>f.source||(f.account===savings.id?'Saven':f.year===2027?'Broker':'Import');
+ const type=f=>f.type||(f.amount<0?'Withdrawal':'Contribution');
+ const cell=(key,value)=>value===null?'<td class="empty">—</td>':'<td data-field="'+key+'">'+value+'</td>';
+ el('ledger').innerHTML=selected.map(f=>{
+   const account=currentAccount(f.account);
+   const label=type(f)+(f.symbol?' · '+f.symbol:'');
+   const title=f.type==='Sell'&&account.taxable?'<a href="#sale-'+f.id+'">'+label+'</a>':label;
+   const native=v=>(f.currency==='USD'?'US':'')+dollars(v);
+   return '<tr><td>'+(f.date||flowDay(f))+'</td><td>'+account.owner+' · '+account.type+'<small>'+account.number+'</small></td><td><b>'+title+'</b>'+(f.review?'<small>Loss review</small>':'')+'</td>'+
+     cell('Units',f.qty||null)+cell('Price',f.qty?native(f.price):null)+cell('Fee',f.qty?native(f.fee):null)+
+     cell('CAD',signed(f.amount))+'<td>'+source(f)+'</td></tr>';
+ }).join('')||'<tr><td colspan="8">'+(kind==='Needs review'?'No items need review.':'No matching activity.')+'</td></tr>';
+ const net=records(n).filter(r=>!y||r.year===y).reduce((sum,r)=>sum+r.flow,0);
+ el('net').textContent=kind==='Buys and sells'||kind==='Needs review'?selected.length+' entries':'Net contributions '+signed(net);
+ el('back').hidden=!y;
+ el('activityCsv').disabled=!selected.length;
+ el('activityCsv').onclick=()=>exportRows('activity-'+(y||'all'),[
+   ['Date','Account','Source','Type','Symbol','Units','Currency','Unit price','Fee','CAD rate','Net CAD'],
+   ...selected.map(f=>[f.date||flowDay(f),currentAccount(f.account).label,source(f),type(f),f.symbol||'',f.qty||'',f.currency||'CAD',f.qty?f.price:'',f.fee??'',f.rate??1,f.amount.toFixed(2)])
+ ]);
 }
-el('filter').onchange=el('period').onchange=ledger;
-el('back').onclick=()=>{year=+el('period').value;el('scope').selectedIndex=el('filter').selectedIndex;performanceView()};
-let gap=false;
+el('kind').onchange=el('period').onchange=ledger;
+el('back').onclick=()=>{year=+el('period').value;performanceView();coverage()};
+const gap=example==='gap';
 function coverage(){
- el('coverage').innerHTML=gap?'<div class="line">RRSP · Last checked January 14, 2:00 am Pacific <span class="flag warn">36 hours since last check</span></div><p class="notice">Collection failed. Private alert open. Retry the missing interval on the next run. Household and RRSP results are provisional.</p>':'<div class="line">RRSP · January 15, 2:00 pm Pacific <span class="flag">Current</span></div>';
- el('simulate').textContent=gap?'Preview successful catch-up':'Preview a missed collection';
- el('activityLink').textContent=gap?'Check activity gap →':'Broker activity current →';
+ el('coverageTitle').textContent=gap?'Broker coverage · 1 gap':'Broker coverage · '+accounts.filter(a=>a!==savings).length+' accounts current';
+ el('coverage').innerHTML=accounts.filter(a=>a!==savings).map(a=>
+   '<div class="line">'+a.label+' '+(gap&&a.id===2?tag('36 hours since last check','warn'):tag('Jan 15 · 2:00 pm'))+'</div>').join('');
+ if(gap)el('coverage').innerHTML+='<p class="notice">Alex’s RRSP activity is incomplete. The next sync will retry the missing dates.</p>';
+ el('activityLink').textContent=gap?'Check activity gap →':'Jan 15, 2:00 pm →';
  el('activityLink').classList.toggle('warn',gap);
  for(const s of ['overview','performance']){
    const old=el(s).querySelector('.coverage-gap');
    if(old)old.remove();
-   if(gap&&(s==='overview'||[0,2].includes(el('scope').selectedIndex)))el(s).querySelector('.title').insertAdjacentHTML('afterend','<div class="notice coverage-gap" style="margin-bottom:16px">Provisional returns · RRSP collection gap. <a href="#transactions">Check coverage</a></div>');
+   if(gap&&[0,2].includes(+el('scope').value))el(s).querySelector('.title').insertAdjacentHTML('afterend','<div class="notice coverage-gap" style="margin-bottom:16px">Provisional returns · RRSP collection gap. <a href="#transactions">Check coverage</a></div>');
  }
 }
-el('simulate').onclick=()=>{gap=!gap;coverage()};
-el('scope').addEventListener('change',coverage);
-function policy(){
- const ok=id=>el(id).value!==''&&el(id).validity.valid;
- const cash=ok('cash'),payout=ok('payout');
- el('shared').disabled=!cash;
- if(!cash)el('shared').checked=false;
- el('summary').textContent=cash?'Insurance policy · December 31, 2026 · Cash surrender value '+money(el('cash').valueAsNumber)+' CAD':'Waiting for the December 31 cash surrender value.';
- const status=!cash?'Follow up':!payout?'Payout pending':!el('shared').checked?'Ready to share':'Year-end complete';
- el('policyReminder').hidden=status==='Year-end complete';
- for(const id of ['requestStatus','policyFlag']){el(id).textContent=status;el(id).classList.toggle('warn',status!=='Year-end complete')}
- el('policyStatus').textContent=!cash?'Request sent January 7. Follow up for the December 31 values.':!payout?'Cash value received. Payout still pending.':!el('shared').checked?'Values received. Review the accountant summary.':'Year-end shared. Spring premium and statement tracked separately.';
- const count=document.querySelectorAll('.step:checked').length;
- el('progress').textContent=count+' of 4 premium steps confirmed';
+
+
+// The sample policy is independent of the household investment ledger.
+const policyRecords=new Map([
+ ['2025-12-31',{cash:36500}],
+ ['2026-04-24',{cash:39850,benefit:675000}]
+]);
+const premiums=[['2022-06-01',10000],['2023-04-20',10000],['2024-04-17',10000],
+ ['2025-04-15',10000],['2026-04-20',10000]];
+const asOf=el('valueDate'),cash=el('cash'),benefit=el('benefit');
+const formatDate=day=>new Date(day+'T00:00:00Z').toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
+
+// With positive premiums and one closing value, the dated return has at most one root.
+function policyReturn(payments,day,value){
+ if(!payments.length||payments[0][0]>=day||value<=0)return null;
+ const balance=logRate=>payments.reduce((sum,[date,paid])=>{
+   const years=(Date.parse(day)-Date.parse(date))/86400000/365;
+   return sum+paid*Math.exp(logRate*years);
+ },0);
+ let lo=-30,hi=30;
+ if(balance(lo)>=value||balance(hi)<value)return null;
+ for(let k=0;k<80;k++){
+   const mid=(lo+hi)/2;
+   if(balance(mid)>value)hi=mid;else lo=mid;
+ }
+ return Math.expm1((lo+hi)/2)*100;
 }
-el('fill').onclick=()=>{el('cash').value='42500';el('payout').value='250000';el('shared').checked=false;policy()};
-el('insurance').oninput=policy;
+function showValues(){
+ const days=[...policyRecords.keys()].sort().reverse();
+ const cashDay=days.find(d=>policyRecords.get(d).cash!==undefined);
+ const benefitDay=days.find(d=>policyRecords.get(d).benefit!==undefined);
+ const value=policyRecords.get(cashDay)?.cash;
+ const paid=premiums.filter(([d])=>d<=cashDay);
+ // New premiums count immediately, but performance ends at the last valuation.
+ const totalPaid=rows=>rows.reduce((sum,[,v])=>sum+Math.round(v*100),0)/100;
+ const rate=policyReturn(paid,cashDay,value);
+ el('invested').textContent='$'+amount(totalPaid(premiums));
+ el('premiumNote').textContent='Last paid '+formatDate(premiums.at(-1)[0]);
+ el('insuranceStamp').textContent=cashDay?formatDate(cashDay):'No valuation';
+ el('coverageStamp').textContent=benefitDay?formatDate(benefitDay):'No coverage figure';
+ el('latestCash').textContent=cashDay?'$'+amount(value):'—';
+ el('latestDate').textContent=cashDay?'As of '+formatDate(cashDay):'No valuation';
+ el('policyRate').textContent=rate===null?'—':pct(rate);
+ el('policyRate').className=rate===null?'':rate<0?'down':'up';
+ const gain=value-totalPaid(paid);
+ el('policyGain').textContent=paid.length?(gain<0?'−':gain>0?'+':'')+'$'+amount(Math.abs(gain))+' as of '+formatDate(cashDay):'';
+ el('latestBenefit').textContent=benefitDay?'$'+amount(policyRecords.get(benefitDay).benefit):'—';
+ el('benefitDate').textContent=benefitDay?'As of '+formatDate(benefitDay):'No coverage figure';
+ el('paymentHistory').innerHTML=premiums.map(([day,v],index)=>
+   '<div class="line"><time datetime="'+day+'">'+formatDate(day)+'</time><b>$'+amount(v)+'</b><button type="button" data-index="'+index+'" aria-label="Edit payment on '+formatDate(day)+'">Edit</button></div>'
+ ).reverse().join('');
+ el('policyHistory').innerHTML=days.map(day=>{
+   const v=policyRecords.get(day);
+   const fields=(v.cash===undefined?'':'<span>Cash value <b>$'+amount(v.cash)+'</b></span>')+
+     (v.benefit===undefined?'':'<span>Death benefit <b>$'+amount(v.benefit)+'</b></span>');
+   return '<div class="line"><time datetime="'+day+'">'+formatDate(day)+'</time><div class="values">'+fields+'</div><button type="button" data-date="'+day+'" aria-label="Edit '+formatDate(day)+'">Edit</button></div>';
+ }).join('');
+}
+let editingPayment=null;
+el('paymentHistory').onclick=e=>{
+ if(e.target.dataset.index===undefined)return;
+ editingPayment=Number(e.target.dataset.index);
+ const [day,paid]=premiums[editingPayment];
+ el('paymentDate').value=day;
+ el('paymentAmount').value=paid.toFixed(2);
+ el('savePayment').textContent='Update payment';
+ el('cancelEdit').hidden=false;
+ el('paymentStatus').textContent='';
+ el('paymentAmount').focus();
+};
+el('paymentEntry').onreset=()=>{
+ editingPayment=null;
+ el('savePayment').textContent='Add payment';
+ el('cancelEdit').hidden=true;
+ el('paymentStatus').textContent='';
+};
+el('paymentEntry').onsubmit=e=>{
+ e.preventDefault();
+ const day=el('paymentDate').value,paid=el('paymentAmount').valueAsNumber;
+ premiums[editingPayment??premiums.length]=[day,paid];
+ premiums.sort(([a],[b])=>a.localeCompare(b));
+ showValues();
+ e.target.reset();
+ el('paymentStatus').textContent='Saved $'+amount(paid)+' for '+formatDate(day)+' in this preview.';
+};
+function selectDate(){
+ const saved=policyRecords.get(asOf.value);
+ cash.value=saved?.cash?.toFixed(2)??'';
+ benefit.value=saved?.benefit?.toFixed(2)??'';
+ el('saveValue').textContent=saved?'Update values':'Add values';
+ el('saveStatus').textContent=saved?'Editing '+formatDate(asOf.value):'';
+}
+asOf.onchange=selectDate;
+el('policyHistory').onclick=e=>{
+ if(!e.target.dataset.date)return;
+ asOf.value=e.target.dataset.date;
+ selectDate();
+ cash.focus();
+ cash.select();
+};
+el('policyEntry').onsubmit=e=>{
+ e.preventDefault();
+ const day=asOf.value;
+ if(!cash.value&&!benefit.value){
+   el('saveStatus').textContent='Enter a cash value or death benefit.';
+   return;
+ }
+ const record=policyRecords.get(day)??{};
+ if(cash.value)record.cash=cash.valueAsNumber;
+ if(benefit.value)record.benefit=benefit.valueAsNumber;
+ policyRecords.set(day,record);
+ showValues();
+ selectDate();
+ el('saveStatus').textContent='Saved '+formatDate(day)+' in this preview.';
+};
+// Settings interactions use fictional, tab-local state. No tokens or user data are sent.
+function settingsPage(id){
+ for(const button of el('settingsTabs').children){
+   const active=button.dataset.page===id;
+   button.setAttribute('aria-pressed',active);
+   el(button.dataset.page).hidden=!active;
+ }
+ resetConnection();
+}
+el('settingsTabs').onclick=e=>{if(e.target.dataset.page)location.hash=e.target.dataset.page};
+el('directory').innerHTML=gridTable(['Owner','Account','Number','Capital gains'],accounts.map(a=>[a.owner,a.type,a.number,a.taxable?'Included':'Excluded']));
+const logins=[{label:'Alex',count:5},{label:'Casey',count:6}];
+const loginForm=el('connectForm');
+let connection=null;
+function connectionList(){
+ const list=el('connectionList');list.replaceChildren();
+ logins.forEach((login,i)=>{
+   const row=document.createElement('div');row.className='line';
+   const text=document.createElement('span');text.textContent=login.label+' · '+login.count+' accounts · Last read Jan 15, 2:00 pm';
+   const button=document.createElement('button');button.textContent='Replace token';button.onclick=()=>openConnection(i);
+   row.append(text,button);list.append(row);
+ });
+}
+function resetConnection(){
+ el('token').value='';loginForm.hidden=true;el('loginName').value='';connection=null;
+ el('connectionResult').replaceChildren();
+}
+function openConnection(i){
+ resetConnection();connection=i;loginForm.hidden=false;
+ el('loginName').readOnly=i!==null;
+ el('loginName').value=logins[i]?.label||'';
+ el('loginHeading').textContent=i===null?'Connect a login':'Replace token for '+logins[i].label;
+}
+el('connect').onclick=()=>openConnection(null);
+el('fakeToken').onclick=()=>{el('token').value='SAMPLE-ONLY'};
+loginForm.onreset=resetConnection;
+loginForm.onsubmit=e=>{
+ e.preventDefault();
+ if(!el('token').value||!el('loginName').value.trim()){el('connectionResult').textContent='Enter a label and use the sample token.';return}
+ const isNew=connection===null,who=el('loginName').value.trim();
+ resetConnection();
+ el('connectionResult').textContent=isNew?'Preview · '+who+' · One account found. Confirm owner and registration before inclusion.':'Preview · Accounts matched for '+who+'. Replacement verified.';
+ if(isNew)el('connectionResult').insertAdjacentHTML('beforeend','<div class="inset">Sample margin · 40001234 · Excluded pending mapping</div>');
+};
+connectionList();
+const members=[{name:'alex@example.com',status:'Active',self:true},{name:'casey@example.com',status:'Active'}];
+function showUsers(){
+ el('members').replaceChildren();
+ members.forEach((m,i)=>{
+  const row=document.createElement('div');row.className='line';
+  const label=document.createElement('span');label.textContent=m.name+' · '+m.status+(m.self?' (you)':'');row.append(label);
+  if(!m.self){
+   const actions=document.createElement('div');actions.className='choices';
+   if(m.status==='Pending Google sign-in'){
+     const approve=document.createElement('button');approve.textContent='Simulate verified sign-in';
+     approve.onclick=()=>{m.status='Awaiting approval';el('userStatus').textContent='Confirm the verified identity before granting access.';showUsers()};
+     actions.append(approve);
+   }
+   if(m.status==='Awaiting approval'){
+     const approve=document.createElement('button');approve.textContent='Approve admin access';
+     approve.onclick=()=>{m.status='Active';el('userStatus').textContent='Administrator added in this preview.';showUsers()};actions.append(approve);
+   }
+   const remove=document.createElement('button');remove.textContent='Revoke';
+   remove.onclick=()=>{members.splice(i,1);el('userStatus').textContent='Access revoked in this preview.';showUsers()};
+   actions.append(remove);row.append(actions);
+  }
+  el('members').append(row);
+ });
+}
+el('userForm').onsubmit=e=>{
+ e.preventDefault();
+ const name=el('newEmail').value.trim().toLowerCase();
+ if(members.some(m=>m.name===name)){el('userStatus').textContent='Already listed.';return}
+ members.push({name,status:'Pending Google sign-in'});showUsers();e.target.reset();
+ el('userStatus').textContent='Pending Google sign-in and administrator approval. No email sent.';
+};
+showUsers();
+let version=1,fee=10,threshold=0.5;
+const symbols=Object.keys(targets).filter(s=>!['USD','CAD'].includes(s));
+function resetRules(){
+ el('weights').innerHTML=symbols.map(s=>'<label>'+s+' (%)<input name="'+s+'" type="number" min="0" max="100" step="0.01" required value="'+targets[s]+'"></label>').join('');
+ el('feeInput').value=fee;el('threshold').value=threshold;el('configPreview').replaceChildren();
+}
+el('configForm').oninput=()=>el('configPreview').replaceChildren();
+el('discardConfig').onclick=resetRules;
+el('configForm').onsubmit=e=>{
+ e.preventDefault();
+ const next=Object.fromEntries(symbols.map(s=>[s,e.target.elements.namedItem(s).valueAsNumber]));
+ const nextThreshold=el('threshold').valueAsNumber,nextFee=el('feeInput').valueAsNumber;
+ const sum=Object.values(next).reduce((a,b)=>a+b,0),preview=el('configPreview');
+ if(Math.abs(sum-100)>0.00001){preview.textContent='Targets total '+amount(sum)+'%. Adjust them to 100%.';return}
+ const changes=[...symbols.map(s=>[s,targets[s],next[s]]),['Drift (pp)',threshold,nextThreshold],['Fee (CAD)',fee,nextFee]].filter(([,a,b])=>a!==b);
+ if(!changes.length){preview.textContent='No changes.';return}
+ preview.innerHTML=gridTable(['Setting','Current','Proposed'],changes)+'<p>Updates the target comparison. The sample trade plan will be hidden until you reload this preview.</p><button class="primary" id="applyConfig">Apply in preview</button>';
+ el('applyConfig').onclick=()=>{
+  Object.assign(targets,next);threshold=nextThreshold;fee=nextFee;version++;
+  el('revision').textContent='Version '+version;resetRules();report();
+  preview.textContent='Saved in this tab. Review the new allocation comparison in Rebalance.';
+ };
+};
+resetRules();
+el('healthRows').innerHTML=[
+ ['Portfolio sync','Last scheduled run · Jan 15, 2:00 pm'],
+ ['Activity coverage',gap?'One gap · RRSP 10002020':'11 of 11 accounts current'],
+ ['Questrade credentials','2 connections healthy'],
+ ['Encrypted backup','Jan 15, 2:05 pm'],
+ ['Off-site restore test','Passed · Jan 4, 2027'],
+ ['External watchdog','Observing · Jan 15, 2:06 pm'],
+ ['Notifications','Private channel · Test delivered']
+].map(([name,v])=>'<div class="line"><span>'+name+'</span><b>'+v+'</b></div>').join('');
+settingsPage('connections');
+// The offline uploader only accepts this exact demo file. Production uses
+// the existing Python adapter and private transfer ledger on the server.
+const trialCredit=pending?12000:25;
+const exportLines=['Your Transactions List','','Account Number: '+savings.number,'','Date,Description,Amount (CAD),Balance (CAD)',
+ '15/01/2027,'+(pending?'External transfer':'Interest')+','+trialCredit.toFixed(2)+',$'+(startingBank+trialCredit).toFixed(2),
+ '13/01/2027,Interest,1.00,$'+startingBank.toFixed(2)];
+function updateStatement(){
+ const date=imported?'Jan 15, 2027':'Jan 13, 2027';
+ el('bankStamp').textContent=date;
+ el('savenStatus').textContent=savings.number+' · '+money(bank)+' CAD · Last activity '+date;
+}
+function previewStatement(){
+ const box=el('importStatus');
+ if(imported){box.textContent='Already imported. No changes.';return}
+ box.innerHTML='<div class="inset stack"><h3>Preview · Saven '+savings.number+'</h3><div class="row"><b>'+money(bank)+' → '+money(bank+trialCredit)+'</b><span>Jan 15, 2027</span></div><p>'+
+  (pending?'One receipt matches the $12,000 already in transit. Household value stays the same.':'One new interest payment of $25. Household value rises by $25. No new contributions.')+
+  '</p><div class="choices"><button class="primary" id="applySaven">Import in preview</button><button id="cancelSaven">Cancel</button></div></div>';
+ el('cancelSaven').onclick=()=>box.replaceChildren();
+ el('applySaven').onclick=()=>{
+   if(imported)return;
+   imported=true;
+   bank+=trialCredit;savings.value=bank;transit=0;
+   if(pending)flows.push({year:2027,day:15,account:savings.id,amount:trialCredit,type:'Internal transfer',internal:true});
+   else otherActivity.push({year:2027,day:15,account:savings.id,amount:trialCredit,type:'Interest'});
+   updateStatement();report();setScope(el('overviewAccount').value);
+   box.innerHTML='<p class="up pad">Imported one entry. <a href="#accounts">Account summary →</a></p>';
+ };
+}
+el('exampleCsv').onclick=previewStatement;
+el('downloadDemo').onclick=()=>{
+ const a=document.createElement('a');
+ a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(exportLines.join('\r\n'));
+ a.download='demo-saven.csv';a.click();
+};
+el('csvFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ if(file.size>4096||!file.name.toLowerCase().endsWith('.csv')||(await file.text()).replaceAll('\r','').trim()!==exportLines.join('\n')){
+   el('importStatus').textContent='This mockup accepts the fictional export only. Nothing changed.';return;
+ }
+ previewStatement();
+};
+updateStatement();
+// One set of posted events feeds Transactions and the non-registered sale worksheets.
+const taxableAccounts=accounts.filter(a=>a.taxable);
+const securityEntries=[];
+const dollars=n=>n<0?'−$'+amount(-n):'$'+amount(n);
+function post(account,date,type,symbol,qty,price,fee,currency='CAD',rate=1){
+ const native=type==='Sell'?qty*price-fee:type==='Return of capital'?price:-(qty*price+fee);
+ securityEntries.push({id:securityEntries.length+1,account,date,year:+date.slice(0,4),type,symbol,qty,price,fee,currency,rate,
+   source:type==='Return of capital'?'Issuer':'Broker',amount:Math.round(native*rate*100)/100,
+   review:date==='2026-12-22'&&type==='Sell'});
+}
+post(1,'2027-01-08','Buy','VCN',36,50,0);
+post(2,'2027-01-06','Sell','VTI',8,249,0,'USD',1.4);
+post(6,'2027-01-11','Buy','XAW',50,39,0);
+post(7,'2027-01-12','Sell','VTI',10,250,0,'USD',1.4);
+for(const a of taxableAccounts){
+ el('taxOwner').add(new Option(a.label,a.id));
+ const usd=a===taxableAccounts[1];
+ const symbol=usd?'WLD.U':a===taxableAccounts[2]?'MAPL':'CEDR';
+ a.pool={symbol,opening:usd?5250:a===taxableAccounts[2]?4000:3300,currency:usd?'USD':'CAD'};
+ for(const [day,type,qty,price,fee,rate] of [
+   ['2025-02-05','Buy',50,50,10,1.36],
+   ['2025-03-18','Reinvestment',2,45,0,1.39],
+   ['2025-04-01','Return of capital',0,140,0,1.35],
+   ['2025-07-03','Sell',40,60,10,1.38],
+   ['2025-10-10','Sell',20,55,5,1.4],
+   ['2026-12-22','Sell',12,30,5,1.37]
+ ])post(a.id,day,type,symbol,qty,price,fee,a.pool.currency,usd?rate:1);
+}
+el('taxOwner').value=taxableAccounts.at(-1).id;
+function taxCase(owner,year){
+ const {symbol,currency,opening}=owner.pool;
+ const prior=year===2026?taxCase(owner,2025):null;
+ let units=prior?.units??100,cost=prior?.cost??opening;
+ const history=[['Jan 1','Opening balance','—','—','—','—',units,dollars(cost)]],sales=[];
+ const events=securityEntries.filter(e=>e.account===owner.id&&e.year===year&&e.symbol===symbol).sort((a,b)=>a.date.localeCompare(b.date));
+ for(const entry of events){
+   const {date,type,qty,price,fee,rate}=entry;
+   const gross=qty*price*rate,expense=fee*rate;
+   if(type==='Sell'){
+     const basis=cost*qty/units;
+     sales.push({...entry,gross,expense,basis,gain:gross-basis-expense,units,cost});
+     units-=qty;cost-=basis;
+   }else if(type==='Return of capital')cost-=price*rate;
+   else{units+=qty;cost+=gross+expense}
+   history.push([dateLabel(date),type,type==='Sell'?'−'+qty:qty||'—',amount(price),amount(fee),rate.toFixed(4),units,dollars(cost)]);
+ }
+ return {symbol,usd:currency==='USD',sourceCurrency:currency,history,sales,units,cost,review:sales.some(t=>t.review)};
+}
+function taxReport(){
+ const owner=currentAccount(el('taxOwner').value),year=+el('taxYear').value;
+ const {symbol,usd,sourceCurrency,history,sales,units,cost,review}=taxCase(owner,year);
+ const sum=key=>sales.reduce((v,t)=>v+t[key],0);
+ const gross=sum('gross'),basis=sum('basis'),expenses=sum('expense'),net=sum('gain');
+ const ledger=gridTable(['Date','Event','Units ±','Price or adj. ('+sourceCurrency+')','Fee','FX','Units held','ACB (CAD)'],history);
+ const details=sales.map((t,i)=>{
+   const conversion=usd?'<p>USD '+amount(t.qty*t.price)+' proceeds and USD '+amount(t.fee)+' fee × '+t.rate.toFixed(4)+' CAD/USD · sample daily rate, '+dateLabel(t.date)+'</p>':'';
+   return '<details id="sale-'+t.id+'" '+(i===0?'open':'')+'><summary><span>'+dateLabel(t.date)+' · '+t.qty+' '+symbol+' units</span><span>'+dollars(t.gain)+'</span></summary>'+
+    '<p>Opening pool for this sale · '+dollars(t.cost)+' ÷ '+t.units+' units = $'+(t.cost/t.units).toFixed(6)+' per unit</p>'+
+    '<p>Cost allocated to '+t.qty+' units · '+dollars(t.basis)+' · Gross proceeds · '+t.qty+' × '+sourceCurrency+' '+amount(t.price)+'</p>'+conversion+
+    '<div class="math">'+dollars(t.gross)+' proceeds − '+dollars(t.basis)+' cost − '+dollars(t.expense)+' fees = <b>'+dollars(t.gain)+'</b></div>'+
+    '<div class="row"><small>Remaining · '+(t.units-t.qty)+' units · '+dollars(t.cost-t.basis)+' ACB</small><a href="#taxLedger">See cost history ↓</a></div></details>';
+ }).join('');
+ el('taxReport').innerHTML='<div class="stats"><div><small>'+(review?'Loss before review':net<0?'Realized loss':'Realized gain')+'</small><b>'+dollars(net)+'</b><small>'+sales.length+' sale'+(sales.length>1?'s':'')+' · '+year+'</small></div><div><small>Gross proceeds</small><b>'+dollars(gross)+'</b></div><div><small>Cost allocated</small><b>'+dollars(basis)+'</b></div><div><small>Selling expenses</small><b>'+dollars(expenses)+'</b></div></div>'+
+    (review?'<div class="notice"  style="margin-bottom:16px">Review required · The December 22 loss is still within the 30-day review window. Check affiliated holdings through January 21 and reconcile year-end adjustments.</div>':'')+
+    '<article class="card"><div class="row"><h2>'+symbol+' · Sales</h2>'+(review?tag('Draft · needs review','warn'):'')+'</div><p class="sub">Settlement dates · '+owner.label+'</p>'+details+'</article>'+
+    '<article class="card" id="taxLedger"><div class="row"><h2>Adjusted cost base (ACB)</h2><div class="choices"><button class="csv" id="taxPrint">Print report</button><button class="csv" id="taxCsv">Export '+(review?'draft ':'')+'workings CSV</button></div></div><p class="sub">Source · Prior close, posted trades and issuer adjustment · '+sourceCurrency+' · Fictional records</p>'+ledger+
+    '<div class="line"><span>Closing balance · '+units+' units</span><b>'+dollars(cost)+'</b></div><div class="row"><small>Calculation worksheet for review. Display rounded to cents.</small><a id="sourceTrades" href="#transactions">View source activity →</a></div></article>';
+ el('sourceTrades').onclick=()=>{el('period').value=year;el('kind').value='All activity';setScope(owner.id)};
+ el('taxPrint').onclick=()=>{
+   const closed=[...el('taxReport').querySelectorAll('details:not([open])')];
+   closed.forEach(t=>t.open=true);
+   window.addEventListener('afterprint',()=>closed.forEach(t=>t.open=false),{once:true});
+   window.print();
+ };
+ el('taxCsv').onclick=()=>exportRows('capital-gains-'+owner.id+'-'+year+(review?'-draft':''),[
+  ['Status',review?'DRAFT - loss under review':'Realized dispositions'],['Owner',owner.owner],['Account',owner.number],['Security',symbol],['Year',year],
+  ['Settlement','Units sold','Opening units','Opening ACB CAD','Average CAD','Proceeds CAD','ACB sold CAD','Fees CAD','Gain CAD','Closing units','Closing ACB CAD'],
+  ...sales.map(t=>[t.date,t.qty,t.units,t.cost,t.cost/t.units,t.gross,t.basis,t.expense,t.gain,t.units-t.qty,t.cost-t.basis]),
+  ['Totals','','','','',gross,basis,expenses,net],[],['Date','Event','Units change','Price or adjustment '+sourceCurrency,'Fee '+sourceCurrency,'CAD per '+sourceCurrency,'Units held','ACB CAD'],...history
+ ]);
+}
+el('taxOwner').onchange=el('taxYear').onchange=taxReport;
+taxReport();
+report();
+let previewTimer;
 function navigate(){
+ const saleId=location.hash.match(/^#sale-(\d+)$/);
+ const sale=saleId&&securityEntries.find(t=>t.id===+saleId[1]&&t.type==='Sell'&&currentAccount(t.account).taxable);
+ if(sale){
+   el('taxOwner').value=sale.account;
+   el('taxYear').value=sale.year;
+   taxReport();
+   for(const detail of el('taxReport').querySelectorAll('details'))detail.open=detail.id==='sale-'+sale.id;
+ }
  const anchor=el(location.hash.slice(1));
  const section=anchor?.closest('main section')||el('overview');
  document.querySelectorAll('main section').forEach(s=>s.hidden=s!==section);
+ if(section.id!=='settings')resetConnection();
+ if(section.id==='settings')settingsPage(anchor===el('setup')?'connections':anchor===section?'connections':anchor.closest('article')?.id||'connections');
+ if(anchor===el('setup'))anchor.open=true;
+ if(section.id==='tax'&&location.hash==='#tax'){
+   const selected=currentAccount(el('scope').value);
+   if(selected?.taxable)el('taxOwner').value=selected.id;
+   taxReport();
+ }
  const active=section.id;
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(section.id==='overview')growth();
- if(anchor&&section.contains(anchor)&&anchor!==section)anchor.scrollIntoView();
+ if(['#policyValues','#payments'].includes(location.hash))setScope(0);
+ if(section.id==='overview'){
+   growth();
+   clearTimeout(previewTimer);
+   previewTimer=setTimeout(()=>{el('refreshState').textContent=gap?'Activity gap · View data sources ▾':'Jan 15, 2027 · Updated automatically at 2:00 pm PT · Data sources ▾'},600);
+ }
+ if(anchor===el('payments'))anchor.open=true;
+ if(anchor&&section.contains(anchor)&&anchor!==section&&!(section.id==='settings'&&anchor.tagName==='ARTICLE'))anchor.scrollIntoView();
  else window.scrollTo(0,0);
 }
 window.onhashchange=navigate;
-performanceView();ledger();policy();coverage();navigate();
+showValues();setScope(0);navigate();
 </script>
 </body>
 </html>
