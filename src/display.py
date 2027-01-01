@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 from textwrap import wrap
 
 from rich import box
+from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -580,16 +581,17 @@ def display_year_to_date_chart(history_points: list, console_height: int | None 
         label = row_labels.get(row_index, "")
         lines.append(f"{label:>{left_axis_width}} |{''.join(row)}")
 
-    axis_chars = ["-" for _ in range(chart_width)]
-    axis_chars[0] = "+"
+    # The vertical axis occupies one column before the first data point.
+    axis_chars = ["+"] + ["-"] * chart_width
     for x, _label in selected_ticks:
-        axis_chars[x] = "+"
+        if x:
+            axis_chars[x + 1] = "+"
     lines.append(f"{'':>{left_axis_width}} {''.join(axis_chars)}")
 
     label_chars = [" " for _ in range(chart_width)]
     for start, label in _tick_label_layout(selected_ticks, chart_width) or []:
-        for offset, char in enumerate(label):
-            label_chars[start + offset] = char
+        # In early January the first date label can be wider than the plot.
+        label_chars[start : start + len(label)] = label
     lines.append(f"{'':>{left_axis_width + 1}} {''.join(label_chars)}")
 
     lines.append("")
@@ -600,16 +602,15 @@ def display_year_to_date_chart(history_points: list, console_height: int | None 
     _append_wrapped_line(lines, f"High {_format_money(max_value)}", panel_inner_width)
 
     _section("Year-to-Date Portfolio Value")
-    console.print(
-        Panel(
-            "\n".join(lines),
-            box=box.ROUNDED,
-            border_style="cyan",
-            padding=(0, horizontal_padding),
-            expand=False,
-        ),
-        justify="center",
+    panel = Panel(
+        "\n".join(lines),
+        box=box.ROUNDED,
+        border_style="cyan",
+        padding=(0, horizontal_padding),
+        expand=False,
     )
+    # Center the frame as a unit. Per-line justification shifts the plot's axes.
+    console.print(Align.center(panel))
     console.print()
 
 

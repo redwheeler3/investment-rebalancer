@@ -78,6 +78,42 @@ def test_ytd_chart_high_uses_intraday_high(monkeypatch):
     assert "High $120.00" in rendered
 
 
+@pytest.mark.parametrize("width", [60, 80, 121, 144])
+def test_ytd_chart_centers_panel_without_shifting_rows(monkeypatch, width):
+    output = StringIO()
+    monkeypatch.setattr(display, "console", Console(file=output, width=width))
+    # The intraday high leaves empty rows above the highest closing value.
+    points = [
+        HistoryPoint(date(2026, 1, 1), 3100000, 3100000),
+        HistoryPoint(date(2026, 12, 31), 3400000, 3700000),
+    ]
+    display.display_year_to_date_chart(points, console_height=23)
+
+    lines = output.getvalue().splitlines()
+    axis = next(line for line in lines if "+-" in line)
+    column = axis.index("+")
+    assert {line.index("|") for line in lines if "|" in line} == {column}
+    dates = next(line for line in lines if "Jan 01" in line)
+    assert dates.index("Jan 01") == column + 1
+    # An interior tick should sit over the space in "Apr 01", for example.
+    tick = axis.index("+", column + 1)
+    assert dates[tick : tick + 3] == " 01"
+    left = len(axis) - len(axis.lstrip())
+    right = width - len(axis.rstrip())
+    assert abs(left - right) <= 1
+
+
+@pytest.mark.parametrize("day", [1, 5, 6])
+def test_ytd_chart_fits_first_date_label_in_a_short_series(monkeypatch, day):
+    output = StringIO()
+    monkeypatch.setattr(display, "console", Console(file=output, width=100))
+    display.display_year_to_date_chart(
+        [HistoryPoint(date(2027, 1, day), 100, 100)], console_height=14
+    )
+    assert "Jan 01" in output.getvalue()
+    assert "Latest $100.00" in output.getvalue()
+
+
 def test_household_value_shows_day_change_without_label(monkeypatch):
     output = StringIO()
     monkeypatch.setattr(
