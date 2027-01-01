@@ -659,6 +659,12 @@ The YTD chart plots daily `value` points so the latest line reflects the current
 portfolio value, but its vertical scale and footer `High` use daily `high` so an
 intraday peak remains visible after a later lower run.
 
+### Planned performance history import
+
+The [dashboard specification](dashboard-spec.md#migration-and-data-ownership)
+describes the proposed import of dated account cash flows without free-text
+notes, scheduled activity collection and transition to a hosted dashboard.
+
 ### Display (`display.py`)
 
 Uses the Rich library for terminal rendering. The YTD chart is built entirely in-memory from text characters:
