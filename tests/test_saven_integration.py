@@ -29,6 +29,7 @@ from src.portfolio import (
     simulate_rebalance,
 )
 from src.rebalancer import calculate_trades
+from src.report_builder import build_execution_plan
 from src.saven_export import read_saven_export
 from tests.test_saven_tracking import ACCOUNT_A, cached, export
 
@@ -388,6 +389,9 @@ def test_deposit_from_usd_funding_sales_includes_conversion_and_cad_transfer(tmp
         and conversion.target_amount >= transfers[0].amount_cad
         for conversion in conversions
     )
+    plan = build_execution_plan(portfolio, actions, conversions)
+    assert plan.after_fx == conversions
+    assert plan.deposits == transfers
     projected = simulate_rebalance(portfolio, actions, IDEAL, 1.3)
     assert projected.allocations[SAVEN] == pytest.approx(transfers[0].amount_cad / 1000)
     assert projected.allocations["CAD"] >= 0 and projected.allocations["USD"] >= 0
@@ -422,6 +426,10 @@ def test_withdrawal_funds_usd_buys_and_is_included_in_fx_cash_needs(tmp_path):
     )
     assert len(conversions) == 1 and conversions[0].direction == "CAD_TO_USD"
     assert conversions[0].source_amount <= 5000
+    plan = build_execution_plan(portfolio, actions, conversions)
+    assert plan.before_fx == conversions
+    assert plan.fx_waits == {"broker": "After Saven transfer"}
+    assert any("After FX" in order.note for order in plan.orders)
     projected = simulate_rebalance(portfolio, actions, IDEAL, 1.3)
     assert projected.allocations[SAVEN] == 5
     assert sum(projected.allocations.values()) == pytest.approx(100)

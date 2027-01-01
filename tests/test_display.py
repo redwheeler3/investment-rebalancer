@@ -3,10 +3,57 @@
 from datetime import UTC, date, datetime
 from io import StringIO
 
+import pytest
 from rich.console import Console
 
 from src import display
-from src.history import HistoryPoint
+from src.history import AllTimeHigh, HistoryPoint
+from src.portfolio import PortfolioSummary
+
+
+@pytest.mark.parametrize("width", [80, 121])
+def test_report_centers_headings_summary_and_empty_trade_message(monkeypatch, width):
+    output = StringIO()
+    monkeypatch.setattr(display, "console", Console(file=output, width=width))
+    display.display_full_report(
+        portfolio=PortfolioSummary([], total_value_cad=9900, cash_cad_total=9900),
+        current_allocations={"CAD": 100},
+        targets={"CAD": 100},
+        accuracy=100,
+        trades=[],
+        currency_conversions=[],
+        transient_alerts=[],
+        usd_to_cad_rate=1.4,
+        all_time_high=AllTimeHigh(10000, "2026-04-21", False, -1),
+    )
+    lines = output.getvalue().splitlines()
+
+    def line_with(label):
+        return next(line for line in lines if label in line)
+
+    def centered(line):
+        left = len(line) - len(line.lstrip())
+        right = width - len(line.rstrip())
+        assert abs(left - right) <= 1, line
+
+    centered(line_with("PORTFOLIO REBALANCER"))
+    for title in (
+        "Portfolio Holdings",
+        "Account Summary",
+        "Current vs Target Allocation",
+        "Recommended Trades",
+        "No trades recommended.",
+    ):
+        line = line_with(title)
+        assert line.strip() == title
+        centered(line)
+
+    # The longest row sets the block width. All values share one column.
+    peak = line_with("All-Time High:")
+    centered(peak)
+    value_column = peak.index("$10,000.00")
+    assert line_with("Portfolio Value:").index("$9,900.00") == value_column
+    assert line_with("Accuracy Score:").index("100.0%") == value_column
 
 
 def test_ytd_chart_high_uses_intraday_high(monkeypatch):

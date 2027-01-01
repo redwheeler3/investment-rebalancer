@@ -635,6 +635,11 @@ ytd_history = get_year_to_date_history(current_value=portfolio.total_value_cad)
 
 Both history functions take the **live portfolio value** directly — they don't depend on what's been written to disk yet. This was a deliberate design choice to avoid ordering bugs.
 
+For the interactive report, `build_execution_plan()` in `report_builder.py`
+groups final orders, transfers and conversions by [funding sequence](rebalancer.md#reading-the-execution-plan).
+The renderer uses this grouping for section headings and order notes.
+Projection and transfer tracking use the original recommendations.
+
 The day-change percentage uses only holdings with a usable previous close. A transient candle-read failure marks that holding's change unavailable while the trade plan continues from current prices. Daily history and tactical transitions share the Vancouver date captured for the run; statement dates and regulatory holding periods retain their source calendars.
 
 Day P&L is **not** a history function — there's no `get_daily_change`. It's computed in `display.py` (`_compute_portfolio_day_pnl`) from each holding's `prev_close_price`, which is fetched from daily candles during quote enrichment (see Stage 3). The previous close is selected as the latest candle strictly *before* the quote's own last-trade date, so weekend/holiday runs compare against the right trading session rather than the calendar day. Questrade returns candle-specific HTTP 404s for valid private-price products with no historical series (such as RBS private-credit funds); for those, the current price is used as the prior close, producing a legitimate zero Day P&L.
@@ -666,6 +671,10 @@ describes the proposed import of dated account cash flows without free-text
 notes, scheduled activity collection and transition to a hosted dashboard.
 
 ### Display (`display.py`)
+
+Center the title, panels, tables and empty-state messages. Use plain centered
+headings without horizontal rules. Center the summary as one block so labels
+and values line up across rows.
 
 Uses the Rich library for terminal rendering. The YTD chart is built entirely in-memory from text characters:
 

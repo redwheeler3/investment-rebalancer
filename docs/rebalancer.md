@@ -755,7 +755,10 @@ Example: If each VSP.TO share represents 0.0034% of drift, and drift is +2.3%, y
 
 ## Trade Notes Reference
 
-Each `TradeRecommendation` carries a `note` string displayed in the output. Here's every possible note and when it appears:
+Each `TradeRecommendation` carries the planner's rationale. The report adds
+funding details from the final netted plan. For example, a purchase funded by
+a conversion shows **After FX** below its rationale in place of the short
+`(FX)` marker. A purchase waiting on incoming savings shows the provider name.
 
 ### Sell Notes
 
@@ -1373,12 +1376,31 @@ lot qualifies on the first day of the following month. Prior sales reduce the
 oldest eligible lots first, which gives a conservative limit when the broker
 does not identify redeemed lots.
 
-Currency Conversions, Saven Transfers, and Redemption Eligibility appear before
-Recommended Trades so you can review funding steps and redemption restrictions
-before placing orders. Projected Allocation immediately follows Recommended Trades.
+## Reading the execution plan
 
-Notices for held transient symbols appear before any Currency Conversions table.
-They also appear when there are no new conversion recommendations.
+The report orders instructions by what funds them. Each step applies to the
+account shown. An incoming transfer for one account does not hold up unrelated
+trades in another.
+
+| Section | What appears |
+| --- | --- |
+| In Progress | Temporary holdings and transfers already underway, including cash movements awaiting a posting or updated export. |
+| Redemption Eligibility | Mature units to review or the reason a sale is blocked. |
+| Before Trading | Withdrawals from savings to Questrade, followed by conversions that can fund purchases from existing or incoming cash. |
+| Recommended Trades | Orders grouped by account, with sells first within each account. When a sale funds FX for a purchase, the report splits orders into Sell, Currency Conversions, then Buy. |
+| After Trading | Remaining FX conversions, including sweeps and conversions needed only for savings, followed by deposits from Questrade to savings. |
+| Projected Allocation | Estimated result of all the planned actions, including transfers and FX fees. |
+
+Empty stages disappear. When there are transfers or conversions but no orders,
+**Funding and Transfers** lists them together. A transfer in transit can fund a
+future purchase in the projection without being repeated as an instruction.
+
+The timing calculation uses the account's net purchases and sales in each
+currency, including incoming CAD. It excludes outbound deposits when checking
+whether purchases need FX. If a single conversion covers both a purchase and
+a savings deposit, the purchase determines timing. The full conversion cost
+includes the CAD fee for CAD-to-USD conversions. If the source cash available
+before sales falls short, the conversion belongs between sells and buys.
 
 The Redemption Eligibility table appears when the planner recommends a
 redemption or a restriction blocks an overweight or funding sale. This includes

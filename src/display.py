@@ -15,12 +15,29 @@ from rich.table import Table
 from rich.text import Text
 
 from src.portfolio import get_account_positions_value_cad, get_account_total_value_cad
+from src.report_builder import build_execution_plan, trade_order_key
 
 console = Console()
 
 # Shared constants
 _CASH_SYMBOLS = {"CAD", "USD"}
-_FOLLOW_UP_HEADER_STYLE = "bold yellow"
+
+
+def _section(title: str) -> None:
+    """Center report headings independently of the width of their contents."""
+    console.print(Text(title, style="bold cyan"), justify="center")
+
+
+def _table(title: str | None = None) -> Table:
+    """Reserve table titles for individual steps within a section."""
+    return Table(
+        title=title, title_style="bold", box=box.ROUNDED, header_style="bold magenta"
+    )
+
+
+def _print_table(table: Table) -> None:
+    console.print(table, justify="center")
+    console.print()
 
 
 def _normalize_amount(amount: float) -> float:
@@ -152,18 +169,16 @@ def display_header():
     header.append("PORTFOLIO REBALANCER", style="bold cyan")
     header.append(f"  —  {now}", style="dim")
     console.print()
-    console.print(Panel(header, box=box.DOUBLE, style="cyan", expand=False))
+    console.print(
+        Panel(header, box=box.DOUBLE, style="cyan", expand=False), justify="center"
+    )
     console.print()
 
 
 def display_holdings_summary(portfolio, usd_to_cad_rate: float):
     """Display aggregated portfolio holdings — total shares and value per symbol."""
-    table = Table(
-        title="Portfolio Holdings",
-        box=box.ROUNDED,
-        show_header=True,
-        header_style="bold magenta",
-    )
+    _section("Portfolio Holdings")
+    table = _table()
 
     table.add_column("Symbol", style="bold")
     table.add_column("Shares", justify="right")
@@ -278,31 +293,29 @@ def display_holdings_summary(portfolio, usd_to_cad_rate: float):
         f"[bold]{_format_signed_change(total_day_pnl_cad, total_change_pct)}[/bold]",
     )
 
-    console.print(table)
-    console.print()
+    _print_table(table)
 
 
-def display_all_time_high(ath, portfolio_value: float):
+def _summary_row(label: str, value: str, summary: Table | None) -> None:
+    """Keep labels and values aligned when the summary is rendered as a group."""
+    if summary is None:
+        console.print(f"[bold]{label}[/bold]  {value}", justify="center")
+    else:
+        summary.add_row(label, value)
+
+
+def display_all_time_high(ath, portfolio_value: float, *, summary: Table | None = None):
     """Display the all-time high portfolio value with drawdown indicator."""
     if ath is None:
         return
 
-    ath_change = portfolio_value - ath.value
-
-    if ath.is_new_ath:
-        console.print(
-            f"  [bold]All-Time High:[/bold]           "
-            f"[default]${ath.value:,.2f}[/default]  "
-            f"[green]🎉 NEW ATH (today!)[/green]  "
-            f"[default]({ath.date})[/default]"
-        )
-        return
-
-    console.print(
-        f"  [bold]All-Time High:[/bold]           "
-        f"[default]${ath.value:,.2f}[/default]  "
-        f"{_format_signed_change(ath_change, ath.drawdown_pct)}  "
-        f"[default]({ath.date})[/default]"
+    change = (
+        "[green]🎉 NEW ATH (today!)[/green]"
+        if ath.is_new_ath
+        else _format_signed_change(portfolio_value - ath.value, ath.drawdown_pct)
+    )
+    _summary_row(
+        "All-Time High:", f"${ath.value:,.2f}  {change}  ({ath.date})", summary
     )
 
 
@@ -334,20 +347,17 @@ def _compute_portfolio_day_pnl(
 
 
 def display_daily_change(
-    portfolio_value: float, day_pnl_cad: float, day_pnl_pct: float
+    portfolio_value: float,
+    day_pnl_cad: float,
+    day_pnl_pct: float,
+    *,
+    summary: Table | None = None,
 ):
     """Display the current portfolio value with day-over-day change from previous close."""
-    if day_pnl_cad == 0 and day_pnl_pct == 0:
-        console.print(
-            f"  [bold]Portfolio Value:[/bold]         "
-            f"[default]${portfolio_value:,.2f}[/default]"
-        )
-    else:
-        console.print(
-            f"  [bold]Portfolio Value:[/bold]         "
-            f"[default]${portfolio_value:,.2f}[/default]  "
-            f"{_format_signed_change(day_pnl_cad, day_pnl_pct)}"
-        )
+    value = f"${portfolio_value:,.2f}"
+    if day_pnl_cad or day_pnl_pct:
+        value += f"  {_format_signed_change(day_pnl_cad, day_pnl_pct)}"
+    _summary_row("Portfolio Value:", value, summary)
 
 
 def _format_compact_money(amount: float) -> str:
@@ -589,51 +599,40 @@ def display_year_to_date_chart(history_points: list, console_height: int | None 
     _append_wrapped_line(lines, f"Low {_format_money(min_value)}", panel_inner_width)
     _append_wrapped_line(lines, f"High {_format_money(max_value)}", panel_inner_width)
 
+    _section("Year-to-Date Portfolio Value")
     console.print(
         Panel(
             "\n".join(lines),
-            title="Year-to-Date Portfolio Value",
             box=box.ROUNDED,
             border_style="cyan",
             padding=(0, horizontal_padding),
             expand=False,
-        )
+        ),
+        justify="center",
     )
     console.print()
 
 
-def display_accuracy(current_accuracy: float, projected_accuracy: float | None = None):
+def display_accuracy(
+    current_accuracy: float,
+    projected_accuracy: float | None = None,
+    *,
+    summary: Table | None = None,
+):
     """Display the portfolio accuracy score."""
-    # Color based on accuracy
-    if current_accuracy > 95:
-        color = "green"
-    elif current_accuracy >= 90:
-        color = "yellow"
-    else:
-        color = "red"
 
-    console.print(
-        f"  [bold]Accuracy Score:[/bold]          [{color}]{current_accuracy:.1f}%[/{color}]",
-        end="",
-    )
+    def score(value):
+        color = "green" if value > 95 else "yellow" if value >= 90 else "red"
+        return f"[{color}]{value:.1f}%[/{color}]"
 
+    value = score(current_accuracy)
     if projected_accuracy is not None:
-        if projected_accuracy > 95:
-            proj_color = "green"
-        elif projected_accuracy >= 90:
-            proj_color = "yellow"
-        else:
-            proj_color = "red"
-        console.print(
-            f"  →  [{proj_color}]{projected_accuracy:.1f}%[/{proj_color}]", end=""
-        )
-
-    console.print()
+        value += f"  →  {score(projected_accuracy)}"
+    _summary_row("Accuracy Score:", value, summary)
 
 
 def _display_allocation_table(
     title: str,
-    header_style: str,
     allocations: dict,
     targets: dict,
     value_column_name: str = "Current %",
@@ -645,13 +644,8 @@ def _display_allocation_table(
     all_symbols = allocations.keys() | targets.keys()
     drifts = {s: allocations.get(s, 0.0) - targets.get(s, 0.0) for s in all_symbols}
 
-    table = Table(
-        title=title,
-        box=box.ROUNDED,
-        show_header=True,
-        header_style=header_style,
-    )
-
+    _section(title)
+    table = _table()
     table.add_column("Symbol", style="bold")
     table.add_column("Target %", justify="right")
     table.add_column(value_column_name, justify="right")
@@ -682,8 +676,7 @@ def _display_allocation_table(
                 tolerance_pct,
             )
 
-    console.print(table)
-    console.print()
+    _print_table(table)
 
 
 def display_allocations(
@@ -695,7 +688,6 @@ def display_allocations(
     """Display current vs target allocation table, sorted by drift ascending."""
     _display_allocation_table(
         title="Current vs Target Allocation",
-        header_style="bold magenta",
         allocations=current_allocations,
         targets=targets,
         tolerance_pct=tolerance_pct,
@@ -707,11 +699,8 @@ def display_redemptions(reviews):
     """Show redemption eligibility separately from orders funded in this run."""
     if not reviews:
         return
-    table = Table(
-        title="Redemption Eligibility",
-        box=box.ROUNDED,
-        header_style=_FOLLOW_UP_HEADER_STYLE,
-    )
+    _section("Redemption Eligibility")
+    table = _table()
     for label in ("Account", "Symbol", "Eligible", "Next eligible", "Action"):
         table.add_column(label, justify="right" if label == "Eligible" else "left")
     for account, symbol, limit, units in reviews:
@@ -728,42 +717,20 @@ def display_redemptions(reviews):
             str(limit.next_eligible or "—"),
             action,
         )
-    console.print(table)
-    if any(units for _, _, _, units in reviews):
-        console.print(
-            "  Confirm fee-free lot selection and any outstanding request before submitting. "
-            "Proceeds become available after payout."
-        )
-    console.print()
+    _print_table(table)
 
 
-def display_trades(trades: list):
+def display_trades(trades: list, *, step: str | None = None):
     """Display recommended trades table, grouped by account with sells before buys."""
     trades = [trade for trade in trades if trade.action in {"BUY", "SELL"}]
+    if step is None:
+        _section("Recommended Trades")
     if not trades:
-        console.print("  [green]No trades recommended.[/green]")
+        console.print("[green]No trades recommended.[/green]", justify="center")
         console.print()
         return
 
-    # Sort trades: group by account, sells before buys within each account
-    sorted_trades = sorted(
-        trades,
-        key=lambda t: (
-            t.owner,
-            t.account_type,
-            t.account_number,
-            0 if t.action == "SELL" else 1,
-            t.symbol,
-        ),
-    )
-
-    table = Table(
-        title="Recommended Trades",
-        box=box.ROUNDED,
-        show_header=True,
-        header_style="bold magenta",
-    )
-
+    table = _table(step)
     table.add_column("Symbol", style="bold")
     table.add_column("Action", justify="center")
     table.add_column("Qty", justify="right")
@@ -774,7 +741,7 @@ def display_trades(trades: list):
 
     prev_account = None
 
-    for trade in sorted_trades:
+    for trade in sorted(trades, key=trade_order_key):
         # Add a section divider between different accounts
         account_key = trade.account_number
         if prev_account is not None and prev_account != account_key:
@@ -798,29 +765,26 @@ def display_trades(trades: list):
             trade.note,
         )
 
-    console.print(table)
-    console.print()
+    _print_table(table)
 
 
-def display_currency_conversions(conversions: list):
+def display_currency_conversions(
+    conversions: list, *, waits: dict[str, str] | None = None
+):
     """Display currency conversion instructions with DLR share details.
     Fee is built into the Amount column (added to CAD spend, subtracted from CAD received)."""
     if not conversions:
         return
 
-    table = Table(
-        title="Currency Conversions (Norbert's Gambit)",
-        box=box.ROUNDED,
-        show_header=True,
-        header_style=_FOLLOW_UP_HEADER_STYLE,
-    )
-
+    table = _table("Currency Conversions (Norbert's Gambit)")
     table.add_column("Account")
     table.add_column("Direction", justify="center")
     table.add_column("Buy", style="bold")
     table.add_column("Shares", justify="right")
     table.add_column("DLR Price", justify="right")
-    table.add_column("Amount (incl. fee)", justify="right")
+    table.add_column(
+        "Incl. fee" if console.width < 100 else "Amount incl. fee", justify="right"
+    )
 
     for conv in conversions:
         account_label = _format_account_label(
@@ -828,30 +792,38 @@ def display_currency_conversions(conversions: list):
         )
 
         if conv.direction == "CAD_TO_USD":
-            direction = "CAD -> USD"
+            source, target = "CAD", "USD"
             # Fee adds to the CAD you spend
-            total_cad = conv.source_amount + conv.fee
-            amount_str = f"{_format_money(total_cad)} CAD -> {_format_money(conv.target_amount, 'USD')} USD"
+            spent = _format_money(conv.source_amount + conv.fee)
+            received = _format_money(conv.target_amount, "USD")
         else:
-            direction = "USD -> CAD"
+            source, target = "USD", "CAD"
             # Fee subtracts from the CAD you receive
-            net_cad = conv.target_amount - conv.fee
-            amount_str = f"{_format_money(conv.source_amount, 'USD')} USD -> {_format_money(net_cad)} CAD"
+            spent = _format_money(conv.source_amount, "USD")
+            received = _format_money(conv.target_amount - conv.fee)
 
         shares_str = str(conv.dlr_shares) if conv.dlr_shares > 0 else "N/A"
-        price_str = _format_money(conv.dlr_price) if conv.dlr_price > 0 else "N/A"
+        price_str = (
+            _format_money(conv.dlr_price, source) if conv.dlr_price > 0 else "N/A"
+        )
+        if waits and conv.account_number in waits:
+            account_label += "\n" + waits[conv.account_number]
 
+        amount_str = (
+            f"{spent}\n→ {received}"
+            if console.width < 100
+            else f"{spent} {source} -> {received} {target}"
+        )
         table.add_row(
             account_label,
-            direction,
+            f"{source} -> {target}",
             conv.dlr_symbol,
             shares_str,
             price_str,
             amount_str,
         )
 
-    console.print(table)
-    console.print()
+    _print_table(table)
 
 
 def display_transient_alerts(transient_alerts: list):
@@ -859,25 +831,27 @@ def display_transient_alerts(transient_alerts: list):
     if not transient_alerts:
         return
 
+    table = _table("Temporary Holdings")
+    table.add_column("Account")
+    table.add_column("Symbol", style="bold")
+    table.add_column("Shares", justify="right")
+    table.add_column("Status")
     for alert in transient_alerts:
-        account_label = _format_account_label(
-            alert.owner, alert.account_type, alert.account_number
+        table.add_row(
+            _format_account_label(
+                alert.owner, alert.account_type, alert.account_number
+            ),
+            alert.symbol,
+            _format_shares(alert.quantity),
+            alert.note,
         )
-        console.print(
-            f"  [yellow]⏳ {alert.symbol}:[/yellow] "
-            f"{int(alert.quantity)} shares in {account_label} — {alert.note}"
-        )
-    console.print()
+    _print_table(table)
 
 
 def display_account_summary(portfolio, usd_to_cad_rate: float):
     """Display brokerage and external accounts with a household total."""
-    table = Table(
-        title="Account Summary",
-        box=box.ROUNDED,
-        show_header=True,
-        header_style="bold magenta",
-    )
+    _section("Account Summary")
+    table = _table()
 
     table.add_column("Account", style="bold")
     table.add_column("Type")
@@ -957,20 +931,25 @@ def display_account_summary(portfolio, usd_to_cad_rate: float):
         f"[bold]{_format_money_colored(total_positions_value_sum)}[/bold]",
     )
 
-    console.print(table)
-    console.print()
+    _print_table(table)
 
 
-def display_external_transfers(portfolio, actions: list) -> None:
-    """Show external CAD transfer instructions alongside currency conversions."""
+def _awaiting_updates(portfolio):
+    return [
+        item
+        for item in portfolio.transfer_progress
+        if item.source_offset_cad > 0 or item.unposted_broker_cad
+    ]
+
+
+def display_external_transfers(
+    portfolio, actions: list, *, include_progress=True
+) -> None:
+    """Show new instructions or tracked movements, including unposted cash once."""
     transfers = [
         action for action in actions if action.action in {"DEPOSIT", "WITHDRAW"}
     ]
-    awaiting = [
-        item
-        for item in portfolio.transfer_progress
-        if (item.source_offset_cad > 0 or item.unposted_broker_cad)
-    ]
+    awaiting = _awaiting_updates(portfolio) if include_progress else []
     # A settled cycle can retain unused allowance internally without a report row.
     if not transfers and not awaiting:
         return
@@ -979,7 +958,7 @@ def display_external_transfers(portfolio, actions: list) -> None:
     title = (
         f"{next(iter(names))} Transfers" if len(names) == 1 else "External Transfers"
     )
-    table = Table(title=title, box=box.ROUNDED, header_style=_FOLLOW_UP_HEADER_STYLE)
+    table = _table(title)
     table.add_column("Direction")
     table.add_column("Amount CAD", justify="right")
     table.add_column("Status")
@@ -1028,8 +1007,7 @@ def display_external_transfers(portfolio, actions: list) -> None:
                 _format_money(item.source_offset_cad - item.unposted_broker_cad),
                 "Awaiting export",
             )
-    console.print(table)
-    console.print()
+    _print_table(table)
 
 
 def display_projected_allocations(
@@ -1044,7 +1022,6 @@ def display_projected_allocations(
 
     _display_allocation_table(
         title="Projected Allocation (After Trades)",
-        header_style="bold cyan",
         allocations=projected_allocations,
         targets=targets,
         value_column_name="Projected %",
@@ -1107,13 +1084,50 @@ def display_tactical_posture(tactical_posture) -> None:
     content = "\n".join(lines)
     panel = Panel(
         content,
-        title="[bold yellow]⚡ Tactical Deployment Active[/bold yellow]",
         box=box.ROUNDED,
-        style="yellow",
+        border_style="cyan",
         expand=False,
     )
-    console.print(panel)
+    _section("Tactical Deployment Active")
+    console.print(panel, justify="center")
     console.print()
+
+
+def display_execution_plan(
+    portfolio, trades, conversions, transient_alerts, redemption_reviews
+):
+    """Render each nonempty stage in funding order, with reviews outside the orders."""
+    plan = build_execution_plan(portfolio, trades, conversions)
+
+    if transient_alerts or plan.in_progress or _awaiting_updates(portfolio):
+        _section("In Progress")
+        display_transient_alerts(transient_alerts)
+        display_external_transfers(portfolio, plan.in_progress)
+    display_redemptions(redemption_reviews)
+
+    before = plan.withdrawals or plan.before_fx
+    after = plan.after_fx or plan.deposits
+    if not plan.orders and (before or after):
+        _section("Funding and Transfers")
+    elif before:
+        _section("Before Trading")
+    display_external_transfers(portfolio, plan.withdrawals, include_progress=False)
+    display_currency_conversions(plan.before_fx, waits=plan.fx_waits)
+
+    if plan.between_fx:
+        _section("Recommended Trades")
+        display_trades([t for t in plan.orders if t.action == "SELL"], step="Sell")
+        display_currency_conversions(plan.between_fx, waits=plan.fx_waits)
+        display_trades([t for t in plan.orders if t.action == "BUY"], step="Buy")
+    elif plan.orders:
+        display_trades(plan.orders)
+
+    if after and plan.orders:
+        _section("After Trading")
+    display_currency_conversions(plan.after_fx, waits=plan.fx_waits)
+    display_external_transfers(portfolio, plan.deposits, include_progress=False)
+    if not plan.orders:
+        display_trades([])
 
 
 def display_full_report(
@@ -1138,10 +1152,15 @@ def display_full_report(
     day_pnl_cad, day_pnl_pct = _compute_portfolio_day_pnl(portfolio, usd_to_cad_rate)
 
     display_header()
-    display_accuracy(accuracy, projected_accuracy)
-    display_daily_change(portfolio.total_value_cad, day_pnl_cad, day_pnl_pct)
-    display_all_time_high(all_time_high, portfolio.total_value_cad)
-    console.print()
+    summary = Table.grid(padding=(0, 2))
+    summary.add_column(style="bold", no_wrap=True)
+    summary.add_column()
+    display_accuracy(accuracy, projected_accuracy, summary=summary)
+    display_daily_change(
+        portfolio.total_value_cad, day_pnl_cad, day_pnl_pct, summary=summary
+    )
+    display_all_time_high(all_time_high, portfolio.total_value_cad, summary=summary)
+    _print_table(summary)
     display_tactical_posture(tactical_posture)
     display_year_to_date_chart(ytd_history or [])
     display_holdings_summary(portfolio, usd_to_cad_rate)
@@ -1152,11 +1171,9 @@ def display_full_report(
         drift_trade_threshold_pct,
         portfolio.external_balances,
     )
-    display_transient_alerts(transient_alerts)
-    display_currency_conversions(currency_conversions)
-    display_external_transfers(portfolio, trades)
-    display_redemptions(redemption_reviews)
-    display_trades(trades)
+    display_execution_plan(
+        portfolio, trades, currency_conversions, transient_alerts, redemption_reviews
+    )
     display_projected_allocations(
         projected_allocations,
         targets,
