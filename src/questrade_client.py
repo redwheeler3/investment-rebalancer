@@ -255,7 +255,10 @@ class QuestradeClient:
                         elif response.status_code not in RETRYABLE_HTTP_STATUSES:
                             raise
                     else:
-                        reason = f"{type(error).__name__}: {error}"
+                        # Transport errors can embed the full URL and account number.
+                        reason = (
+                            f"{type(error).__name__} on {self._request_route(endpoint)}"
+                        )
                     if transient_retries >= len(retry_delays):
                         raise
                     delay = retry_delays[transient_retries]

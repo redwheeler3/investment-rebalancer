@@ -207,7 +207,9 @@ def test_activity_read_uses_remaining_budget_as_final_attempt_timeout(capsys):
 
     def timeout(*args, **kwargs):
         advance(kwargs["timeout"])
-        raise requests.Timeout("activity read timed out")
+        raise requests.Timeout(
+            "activity read timed out at /accounts/00012345/activities"
+        )
 
     with (
         patch("src.questrade_client.requests.get", side_effect=timeout) as get,
@@ -220,10 +222,9 @@ def test_activity_read_uses_remaining_budget_as_final_attempt_timeout(capsys):
 
     assert [call.kwargs["timeout"] for call in get.call_args_list] == [30, 30, 27]
     assert elapsed == 90
-    assert (
-        "Retries failed for v1/accounts/{id}/activities (Timeout)."
-        in capsys.readouterr().out
-    )
+    output = capsys.readouterr().out
+    assert "00012345" not in output
+    assert "Retries failed for v1/accounts/{id}/activities (Timeout)." in output
 
 
 def test_get_refreshes_auth_once_after_401_and_displays_recovery(capsys):
@@ -370,7 +371,7 @@ def test_get_retries_connection_errors_then_raises(capsys):
     assert get.call_count == 3
     assert sleep.call_count == 2
     output = capsys.readouterr().out
-    assert "ConnectionError: connection interrupted" in output
+    assert "ConnectionError on v1/test" in output
     assert "retrying request in 1s (2/2)" in output
 
 
