@@ -742,7 +742,7 @@ button:disabled{opacity:.45;cursor:default}
 <small>YTD ends January 15. Select a year to review dated cash flows. Insurance is excluded.</small></article>
 </section>
 <section id="transactions" hidden>
-<div class="row title"><div><h1>Transactions</h1><p>Posted activity and collection history</p></div><a href="#imports">Import Questrade history</a></div>
+<div class="row title" id="brokerRecords"><div><h1>Transactions</h1><p>Posted activity and collection history</p></div><a href="#imports" id="activityAction">Import Questrade history</a></div>
 <article class="card" id="savenImport">
 <div class="row"><div><h2>Saven statement</h2><p id="savenStatus"></p></div>
 <div class="choices"><button id="exampleCsv">Try sample CSV</button><label class="filePick">Upload CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label></div></div>
@@ -751,7 +751,7 @@ button:disabled{opacity:.45;cursor:default}
 <div class="receipt" id="savenUndo" hidden><small>Jan 15, 2027 · Latest Saven import</small><button class="inlineLink" id="undoSaven">Undo import</button></div>
 </article>
 <article class="card" id="activity">
-<div class="row"><h2>Activity</h2><div class="choices">
+<div class="row"><h2 id="activityTitle">Activity</h2><div class="choices">
 <select id="kind" aria-label="Activity type"><option>All activity</option><option>Contributions and withdrawals</option><option>Buys and sells</option></select>
 <select id="filter" aria-label="Transaction account"></select><select id="period" aria-label="Transaction year"></select></div></div>
 <p class="notice" id="activityGap" hidden>Alex’s RRSP · Missing broker activity for January 14, 2027. <a href="#health">See System health →</a></p>
@@ -907,7 +907,7 @@ button:disabled{opacity:.45;cursor:default}
 <div class="row"><h2>System health</h2><small>Jan 15, 2027 · Pacific time</small></div>
 <div id="healthRows"></div>
 <p id="healthNote">Suspension is normal between visits. The external monitor checks for missing results even while the dashboard is asleep.</p>
-<h3>Broker coverage</h3>
+<div class="row"><h3>Broker coverage</h3><a href="#brokerRecords">View original Questrade records →</a></div>
 <div id="coverage"></div>
 </article>
 </section>
@@ -1668,18 +1668,23 @@ const otherActivity=[
 function ledger(){
  const section=el('transactions');
  if(!section.hidden)section.style.minHeight=Math.max(0,innerHeight-section.getBoundingClientRect().top)+'px';
+ const raw=location.hash==='#brokerRecords';
+ el('savenImport').hidden=el('kind').hidden=raw;
+ el('activityTitle').textContent=raw?'Original Questrade records':'Activity';
+ el('activityAction').href=raw?'#transactions':'#imports';
+ el('activityAction').textContent=raw?'View all activity →':'Import Questrade history';
  const n=Number(el('filter').value),y=+el('period').value,kind=el('kind').value;
  el('activityGap').hidden=!(gap&&(!n||n===2)&&(!y||y===2027));
  const brokerEvents=[...securityEntries,...conversionEvents()];
  const all=[...flows,...otherActivity,...brokerEvents];
- const activity={
+ const activity=raw?all.filter(f=>f.account!==savings.id&&f.source!=='Issuer'&&!f.source?.includes('pending')):{
    'All activity':all,
    'Contributions and withdrawals':flows.filter(f=>n||!f.savenTransfer),
    'Buys and sells':brokerEvents.filter(f=>['Buy','Sell'].includes(f.type))
  }[kind];
  const selected=activity.filter(f=>(!y||f.year===y)&&(!n||n===f.account))
    .sort((a,b)=>(b.date||flowDay(b)).localeCompare(a.date||flowDay(a)));
- const source=f=>f.source||(f.savenTransfer&&f.account===linked.id&&(received||evidenceStep===0)?'Cash · provisional':null)||(f.account===savings.id?'Saven':f.year===2027?'Broker':'Import');
+ const source=f=>raw?'Questrade':f.source||(f.savenTransfer&&f.account===linked.id&&(received||evidenceStep===0)?'Cash · provisional':null)||(f.account===savings.id?'Saven':f.year===2027?'Broker':'Tracker');
  const type=f=>f.type||(f.amount<0?'Withdrawal':'Contribution');
  const cell=(key,value)=>value===null?'<td class="empty">—</td>':'<td data-field="'+key+'">'+value+'</td>';
  el('ledger').innerHTML=selected.map(f=>{
@@ -1693,7 +1698,7 @@ function ledger(){
  }).join('')||'<tr><td colspan="8">No matching activity.</td></tr>';
  const net=records(n).filter(r=>!y||r.year===y).reduce((sum,r)=>sum+r.flow,0);
  const count=selected.length+(selected.length===1?' entry':' entries');
- el('net').textContent=kind==='Buys and sells'?count:count+' · Net contributions '+signed(net);
+ el('net').textContent=raw||kind==='Buys and sells'?count:count+' · Net contributions '+signed(net);
  el('activityCsv').disabled=!selected.length;
  el('activityCsv').onclick=()=>exportRows('activity-'+(y||'all'),[
    ['Transaction date','Settlement date','Account','Source','Type','Symbol','Units','Currency','Unit price','Fee','CAD rate','Net CAD'],
@@ -3029,6 +3034,11 @@ function navigate(){
  }
  const anchor=el(location.hash.slice(1));
  const section=anchor?.closest('main section')||el('overview');
+ if(anchor===el('brokerRecords')){
+   el('period').value='0';
+   el('kind').value='All activity';
+   setScope(0);
+ }else if(section.id==='transactions')ledger();
  document.querySelectorAll('main section').forEach(s=>s.hidden=s!==section);
  if(section.id!=='settings')resetConnection();
  if(section.id==='settings')settingsPage(anchor===el('setup')?'connections':anchor===section?'connections':anchor.closest('article')?.id||'connections');

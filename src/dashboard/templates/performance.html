@@ -67,7 +67,7 @@
     <span>Gain / loss<b>{{ r.gain|money }}</b></span>
     <span>Closing<b>{{ r.closing|money }}</b></span>
     <span>{{ method|upper }}<b>{{ r.rate|percent }}</b></span>
-    <a href="/transactions?account={{ account }}&amp;year={{ y }}">See flows →</a>
+    <a href="/transactions?kind=flows&amp;account={{ account }}&amp;year={{ y }}">See flows →</a>
    </div>
    {% if references %}
    {% set actual,baseline,market=series[y] %}

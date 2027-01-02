@@ -710,9 +710,11 @@ load a private snapshot. Stop the server with Ctrl+C before switching modes.
 This read-only release covers closed years. Inspect year-end values and
 net contributions, select a household account, switch between XIRR and TWR,
 and open an annual bar to **See flows**. The Performance CSV uses the selected
-method and account. Transactions separates verified contributions and withdrawals
-from **Questrade activity** and **Buys and sells**. Use **Export CSV** for broker
-descriptions, gross amounts, action codes and source rows.
+method and account. Transactions opens with **All activity**, combining verified
+Tracker flows with other Questrade records. Choose **Contributions and withdrawals**
+for the amounts used by Performance or **Buys and sells** for trades alone.
+Use **Settings → System health → View original Questrade records** to reconcile
+broker postings, including split withdrawals. Both views offer **Export CSV**.
 The CSV follows the type, period and account filters. Trades use the execution
 date and retain settlement separately. Broker amounts stay in their original
 currency until verified historical CAD rates are available.

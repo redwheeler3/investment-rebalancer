@@ -125,7 +125,7 @@ summary{color:var(--teal);cursor:pointer;font-weight:600;padding:5px 0}
 details p,summary{font-size:13px}
 .settings-tabs{justify-content:flex-start;margin-bottom:16px}
 .settings-tabs .button{background:var(--mint);color:var(--teal);border-color:var(--teal);cursor:default}
-.health h3{margin-top:20px}
+.health>.row{margin-top:20px}
 .broker{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .broker:last-child{border-bottom:0}
 .broker small,.broker .gap,.broker details{grid-column:1/-1}

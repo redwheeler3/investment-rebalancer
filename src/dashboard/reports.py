@@ -1,6 +1,6 @@
 """Read closed-year reports using the same calculations as the migration checks."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -280,6 +280,26 @@ class Reports:
         entries = self.entries(account)
         years = {day.year for day, *_ in entries}
         rows = []
+        net = None
+        flows = Counter()
+        if kind in ("all", "flows"):
+            net = Decimal(0)
+            for day, key, source_row, amount in reversed(entries):
+                if year and day.year != year:
+                    continue
+                net += amount
+                flows[key, day, amount] += 1
+                rows.append(
+                    {
+                        "day": day,
+                        "account": self.accounts[key],
+                        "net": amount,
+                        "currency": "CAD",
+                        "activity_type": "Withdrawal" if amount < 0 else "Contribution",
+                        "source": "Tracker",
+                        "source_row": source_row,
+                    }
+                )
         for item in self.accounts.values():
             if not account or item.key == account:
                 years.update(self.history[item.name].balances)
@@ -290,19 +310,29 @@ class Reports:
             years.add(day.year)
             if year and day.year != year:
                 continue
-            if kind == "broker" or (kind == "trades" and row["trade"]):
-                rows.append({**row, "account": self.accounts[key]})
-        if kind == "flows":
-            rows = [
-                {
-                    "day": day,
-                    "account": self.accounts[key],
-                    "net": amount,
-                    "currency": "CAD",
-                }
-                for day, key, _, amount in reversed(entries)
-                if not year or day.year == year
-            ]
+            if kind == "flows" or (kind == "trades" and not row["trade"]):
+                continue
+            if kind == "all":
+                # Closed years use the verified CAD flows, including education grants.
+                if (
+                    row["activity_type"] in ("Deposits", "Withdrawals")
+                    or row["action"] == "GRT"
+                ):
+                    continue
+                # A referral credit can also be a recorded contribution. Preserve excess copies.
+                match = key, day, row["net"]
+                if (
+                    row["activity_type"] == "Fees and rebates"
+                    and row["currency"] == "CAD"
+                    and row["description"].strip().upper()
+                    in ("REFERRAL REWARD", "REFERRER REWARD")
+                    and flows[match]
+                ):
+                    flows[match] -= 1
+                    continue
+            rows.append({**row, "account": self.accounts[key], "source": "Questrade"})
+        if kind == "all":
+            rows.sort(key=lambda row: row["day"], reverse=True)
         return {
             "accounts": self.accounts.values(),
             "account": account,
@@ -321,9 +351,7 @@ class Reports:
                     for d in span.gaps
                 )
             ],
-            "net": sum((row["net"] for row in rows), Decimal(0))
-            if kind == "flows"
-            else None,
+            "net": net,
         }
 
     def context(self, account, selected_year):
@@ -455,6 +483,12 @@ def seed_demo(engine):
              "-12", "27.15", "325.80", "-1", "324.80", "CAD", "10001010", "Trades", "Individual TFSA"),
             ("2026-07-15", "2026-07-15", "", "NTH", "North fund distribution",
              "0", "0", "35", "0", "35", "USD", "30003030", "Dividends", "Individual margin"),
+            ("2026-04-07", "2026-04-07", "EFT", "", "Withdrawal",
+             "0", "0", "-900", "0", "-900", "CAD", "30003030", "Withdrawals", "Individual margin"),
+            ("2026-04-06", "2026-04-06", "CON", "", "Contribution",
+             "0", "0", "7000", "0", "7000", "CAD", "10001010", "Deposits", "Individual TFSA"),
+            ("2026-04-06", "2026-04-06", "CON", "", "Contribution",
+             "0", "0", "7000", "0", "7000", "CAD", "20002020", "Deposits", "Individual RRSP"),
             ("2026-03-11", "2026-03-12", "Sell", "NTH", "North fund",
              "-15", "42", "630", "-1", "629", "USD", "30003030", "Trades", "Individual margin"),
             ("2026-02-09", "2026-02-09", "BUY", "GIC3", "MAT 02/09/2029 3Y CPD",

@@ -30,12 +30,12 @@ def test_demo_cannot_switch_to_private_data():
         rows = list(
             csv.DictReader(
                 client.get(
-                    "/transactions?account=3&year=2026&download=true"
+                    "/transactions?kind=flows&account=3&year=2026&download=true"
                 ).text.splitlines()
             )
         )
         assert len(rows) == 1 and rows[0]["Amount CAD"] == "-900"
-        activity = client.get("/transactions?account=3&year=2026").text
+        activity = client.get("/transactions?kind=flows&account=3&year=2026").text
         assert "1 entry · Net contributions" in activity
         assert client.get("/transactions?year=1990&download=true").status_code == 404
         household_csv = client.get("/overview?account=3&download=true").text
@@ -84,6 +84,35 @@ def test_collection_gaps_follow_account_and_posting_year_until_repaired():
         engine.dispose()
 
 
+def test_all_activity_preserves_extra_rewards_and_excludes_broker_grants():
+    engine = open_database()
+    try:
+        web.seed_demo(engine)
+        reports = web.Reports.load(engine)
+    finally:
+        engine.dispose()
+    day, key, _, amount = reports.entries(1)[-1]
+    reward = {
+        "day": day,
+        "account_id": key,
+        "activity_type": "Fees and rebates",
+        "action": "FCH",
+        "description": "REFERRAL REWARD",
+        "net": amount,
+        "currency": "CAD",
+        "trade": False,
+    }
+    reports.activity = [
+        reward,
+        reward.copy(),
+        dict(reward, activity_type="Other", action="GRT"),
+    ]
+    combined = reports.transactions(key, day.year, "all")
+    assert [row["source"] for row in combined["rows"]] == ["Tracker", "Questrade"]
+    assert combined["net"] == amount
+    assert len(reports.transactions(key, day.year, "broker")["rows"]) == 3
+
+
 def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts():
     with TestClient(web.create_app(demo=True), base_url=ORIGIN) as client:
 
@@ -97,7 +126,23 @@ def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts()
         assert buy["Transaction date"] == "2025-12-31"
         assert buy["Settlement date"] == "2026-01-02"
         assert buy["Currency"] == "USD" and buy["Amount CAD"] == ""
-        assert export("kind=broker&account=3")[0]["Activity type"] == "Dividends"
+        original = export("kind=broker&account=3")
+        assert original[0]["Activity type"] == "Dividends"
+        combined = export("account=3&year=2026")
+        assert [row["Activity type"] for row in combined] == [
+            "Dividends",
+            "Withdrawal",
+            "Trades",
+        ]
+        assert (
+            combined[1]["Source"] == "Tracker" and combined[1]["Amount CAD"] == "-900"
+        )
+        assert original[1]["Transaction date"] == "2026-04-07"
+        assert combined[1]["Transaction date"] == "2026-04-05"
+        assert (
+            "3 entries · Net contributions −$900.00"
+            in client.get("/transactions?account=3&year=2026").text
+        )
         assert export("kind=trades&account=2")[0]["Amount CAD"] == "-1000"
         page = client.get("/transactions?kind=trades&year=2025&account=3").text
         assert "Net contributions" not in page and buy["Transaction date"] in page
