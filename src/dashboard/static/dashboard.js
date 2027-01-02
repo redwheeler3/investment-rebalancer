@@ -62,10 +62,10 @@ function activityPicker(apply) {
   return render;
 }
 
-if (filters?.classList.contains('activity-filters')) {
-  activityPicker(() => filters.requestSubmit());
+if (filters) {
+  if (filters.classList.contains('activity-filters')) activityPicker(() => filters.requestSubmit());
   // Leave room below the controls even when the filtered result is empty.
-  const key = 'activity-position-' + document.body.dataset.mode;
+  const key = 'filter-position-' + document.body.dataset.mode + location.pathname;
   try {
     const saved = sessionStorage.getItem(key);
     sessionStorage.removeItem(key);
@@ -80,15 +80,15 @@ if (filters?.classList.contains('activity-filters')) {
   } catch {
     // Filtering still works when the browser blocks tab storage.
   }
+  filters.addEventListener('change', event => {
+    if (event.target.type === 'checkbox') return;
+    if (bars && event.target.name === 'year') {
+      bars.querySelector(`a[data-year="${event.target.value}"]`).click();
+    } else {
+      filters.requestSubmit();
+    }
+  });
 }
-filters?.addEventListener('change', event => {
-  if (event.target.type === 'checkbox') return;
-  if (bars && event.target.name === 'year') {
-    bars.querySelector(`a[data-year="${event.target.value}"]`).click();
-  } else {
-    filters.requestSubmit();
-  }
-});
 for (const row of document.querySelectorAll('.directory tr:has(a)')) {
   row.addEventListener('click', event => {
     if (!event.target.closest('a') && !window.getSelection().toString()) row.querySelector('a').click();
