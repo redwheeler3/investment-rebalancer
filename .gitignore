@@ -28,3 +28,6 @@ temp/
 *.sqlite*
 *.db
 *.db-*
+*.dpapi
+google.json
+client_secret*.json

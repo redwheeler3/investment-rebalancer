@@ -702,6 +702,37 @@ The tests use synthetic data. The optional SOPS integration tests require
 They generate disposable keys. On other platforms use the same requirements
 with your virtual environment and run `python -m pytest tests`.
 
+**Run the browser demo** with `./dev.ps1 -Demo` or
+`python -m src.dashboard.web --demo`. Open [localhost:8010](http://localhost:8010).
+The demo seeds a fresh in-memory database with fictional records. It cannot
+load a private snapshot. Stop the server with Ctrl+C before switching modes.
+
+This first read-only release covers closed years. Inspect year-end values and
+net contributions, select a household account, open an annual return and
+follow **See flows** to the dated cash movements. The two CSV exports follow
+the selected scope. The [design preview](docs/dashboard-mockup.html) also
+illustrates planned features beyond this release.
+
+**Private local view (Windows).** Run `./dev.ps1` without the demo flag.
+Startup requires both a verified snapshot and a dedicated development Google
+client. The local server binds to loopback. Use the exact callback
+`http://localhost:8010/auth/google/callback` and visit the app via localhost.
+Keep these two files in `%LOCALAPPDATA%\investment-rebalancer`, outside Git.
+
+- `performance.sqlite.dpapi` is the verified closed-year database protected
+  for the current Windows user. The private converter produces it after
+  checking the approved source and replaying the conversion. It opens in
+  memory. The dashboard never reads broker tokens or runs scheduled jobs.
+- `google.json` is a private JSON object with three string fields,
+  `client_id`, `client_secret` and `subject`. Use the dedicated web client's
+  credentials and the authorized user's verified Google OpenID Connect
+  [subject ID](https://developers.google.com/identity/openid-connect/openid-connect#obtainuserinfo).
+  Restrict access to your Windows account. Never commit this file.
+
+Sign-in grants access only to that subject. The local server keeps revocable
+sessions in memory. Restarting it signs out the local browser. The hosted
+dashboard and live reporting cutover are separate milestones.
+
 **Private handoff rehearsal.** With a current private checkout, SOPS access
 and `REBALANCER_STATE_DIR` configured, run the following command.
 

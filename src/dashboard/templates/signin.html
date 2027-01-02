@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Household investments</title>
+<link rel="stylesheet" href="/assets/dashboard.css">
+<link rel="icon" href="/assets/mark.svg">
+</head>
+<body>
+<main class="sign-in card">
+<span class="badge">Local development</span>
+<h1>Household investments</h1>
+<p>Sign in with your approved Google account.</p>
+{% if failed %}<p class="negative" role="alert">Sign-in was unsuccessful. Check the approved account and try again.</p>{% endif %}
+<form action="/auth/google">
+<label><input type="checkbox" name="remember" value="true"> Stay signed in on this device</label>
+<button class="primary">Continue with Google</button>
+</form>
+</main>
+</body>
+</html>

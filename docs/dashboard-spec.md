@@ -454,6 +454,8 @@ The [closed-year rehearsal](architecture.md#historical-performance) preserves pr
 
 ### Local development and releases
 
+**Current implementation.** [Run the local dashboard](../README.md#dashboard-development) for a read-only view of verified closed years. Its Overview, Performance and Transactions screens share the migrated data and calculations. The Windows conversion can explicitly publish a protected snapshot after verifying the approved workbook fingerprint, account links, amounts and saved returns. The corrected workbook close is the next opening. The broker statements remain independent evidence. The local server decrypts the snapshot in memory, uses its own Google client and keeps one authorized developer's sessions in memory until restart. The demo uses a separate synthetic database. The writable development workflow below follows the hosted handoff.
+
 Use the same application, calculation code and database migrations locally and on Fly. Pick the environment in server startup configuration. A request, query string or imported database cannot change it. The [local development preview](dashboard-mockup.html?environment=local#overview) illustrates this with fictional data. Like the rest of the HTML mockup it has no real sign-in, database or network access.
 
 | Environment | Data and access | Behaviour |
@@ -468,7 +470,7 @@ Use the same application, calculation code and database migrations locally and o
 
 Validate the result on Fly, transfer it privately and clean up temporary copies. Keep the verified snapshot and a separate disposable working database in private, access-restricted storage outside the checkout, build context and synced folders. Protect both at rest. Reject incompatible or incomplete snapshots without replacing a working copy. Keep financial data out of test output, screenshots, commits and CI. Local changes never flow back to production.
 
-**PowerShell workflow** · [Test setup](../README.md#dashboard-development). The remaining development and deployment commands describe the planned hosted workflow.
+**PowerShell workflow** · [Test and development setup](../README.md#dashboard-development). Pull, reset and deployment commands describe the planned hosted workflow.
 
 | Command | Behaviour |
 | --- | --- |

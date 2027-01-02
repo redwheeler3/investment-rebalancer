@@ -1,3 +1,10 @@
 -r requirements.txt
 SQLAlchemy>=2.0.44,<2.1
 alembic>=1.17.2,<2
+authlib>=1.10,<2
+fastapi>=0.170,<1
+httpx2>=2.3,<3
+itsdangerous>=2.2,<3
+Jinja2>=3.1.6,<4
+uvicorn>=0.38,<1
+pywin32>=310; sys_platform == "win32"

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+{% set pages={'overview':'Overview','performance':'Performance','transactions':'Transactions'} %}
+<title>{{ pages[page] }} · Household investments</title>
+<link rel="stylesheet" href="/assets/dashboard.css">
+<link rel="icon" href="/assets/mark.svg">
+<script defer src="/assets/dashboard.js"></script>
+</head>
+<body data-mode="{{ 'local' if user else 'demo' }}">
+<header>
+ <div class="wrap">
+  <div class="row brand">
+   <strong>Household investments</strong>
+   <span class="badge">{{ 'Local development' if user else 'Demo · Fictional data' }}</span>
+   {% if user %}
+   <form action="/auth/logout" method="post">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <button>Sign out</button>
+   </form>
+   {% endif %}
+  </div>
+  <nav aria-label="Main">
+   {% for key,title in pages.items() %}
+   <a href="/{{ key }}?account={{ account }}&amp;year={{ year }}" {% if key==page %}aria-current="page"{% endif %}>{{ title }}</a>
+   {% endfor %}
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <div class="row title" id="report-title">
+  <h1>{{ 'Portfolio overview' if page=='overview' else pages[page] }}</h1>
+  <form class="filters" action="/{{ page }}">
+   <select name="account" aria-label="Account">
+    <option value="0">Household</option>
+    {% for a in accounts %}<option value="{{ a.key }}" {% if a.key==account %}selected{% endif %}>{{ a.name }}{% if a.number %} · {{ a.number }}{% endif %}</option>{% endfor %}
+   </select>
+   {% if page!='overview' %}
+   <select name="year" aria-label="Year">
+    {% if page=='transactions' %}<option value="0" {% if not year %}selected{% endif %}>All years</option>{% endif %}
+    {% for y in years if page=='transactions' or y in annual %}<option {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+   </select>
+   {% endif %}
+   <noscript><button>Apply</button></noscript>
+  </form>
+ </div>
+ <p class="subtitle">Closed years through December 31, {{ through }} · CAD{% if not account %} · Insurance excluded{% endif %}</p>
+ {% if page=='overview' %}
+ <div class="stats">
+  <div class="card">Closing value<b>{{ annual[through].closing|money }}</b></div>
+  <div class="card">Lifetime gain / loss<b class="{{ 'negative' if lifetime and lifetime.gain<0 else 'positive' }}">{{ lifetime.gain|money if lifetime else '—' }}</b></div>
+  <div class="card">Annualized return<b>{{ lifetime.rate|percent if lifetime else '—' }}</b></div>
+ </div>
+ <article class="card growth">
+  <div class="row"><h2>{{ 'Account' if selected else 'Portfolio' }} growth</h2><span>Lifetime · Year-end values</span></div>
+  {% if lifetime %}
+  <div class="legend"><span>Value</span><span>Net contributions</span></div>
+  <div id="growth" role="slider" tabindex="0" aria-label="Inspect year-end values" aria-valuemin="0" aria-valuemax="{{ chart|length - 1 }}" aria-valuenow="{{ chart|length - 1 }}" data-series="{{ chart|tojson|forceescape }}"></div>
+  <output id="reading" for="growth"></output>
+  <div class="row bottom"><span>Net contributions <strong>{{ lifetime.contributions|money }}</strong></span><a href="/performance?account={{ account }}">Explore returns →</a></div>
+  {% else %}
+  <p>Lifetime figures need the earlier cash flows. <a href="/performance?account={{ account }}">See available years →</a></p>
+  {% endif %}
+ </article>
+ <article class="card">
+  <div class="row"><h2>Household accounts</h2><span>December 31, {{ through }}</span></div>
+  <table class="directory">
+   <thead><tr><th>Account</th><th>Number</th><th>Closing value</th></tr></thead>
+   <tbody>
+   {% for a in accounts %}
+    <tr {% if account==a.key %}class="selected"{% endif %}><td><a href="/overview?account={{ a.key }}#report-title" {% if account==a.key %}aria-current="true"{% endif %}>{{ a.name }}</a></td><td>{{ a.number }}</td><td>{{ a.value|money }}</td></tr>
+   {% endfor %}
+   </tbody>
+   <tfoot><tr {% if not account %}class="selected"{% endif %}><td colspan="2"><a href="/overview#report-title">Household total</a></td><td>{{ total|money }}</td></tr></tfoot>
+  </table>
+ </article>
+ {% elif page=='performance' %}
+ <article class="card">
+  <div class="row"><h2>Personal return</h2><span>Money-weighted · XIRR</span></div>
+  <div class="bars" aria-label="Annual returns">
+   {% for y,row in annual.items() %}
+   <a href="/performance?account={{ account }}&amp;year={{ y }}#year-summary" {% if year==y %}aria-current="true"{% endif %}>
+   <span>{{ y }}</span>
+   <svg viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true">
+    <line x1="100" x2="100" y1="0" y2="16" stroke="currentColor"/>
+    {% if row.rate is not none %}
+    {% set w=row.rate|abs*scale %}
+    <rect x="{{ 100-w if row.rate<0 else 100 }}" y="2" width="{{ w }}" height="12" rx="2" class="{{ 'loss' if row.rate<0 else 'gain' }}"/>
+    {% endif %}
+   </svg>
+   <b class="{{ 'negative' if row.rate and row.rate<0 else 'positive' }}">{{ row.rate|percent }}</b>
+   </a>
+   {% endfor %}
+  </div>
+  {% set r=annual[year] %}
+  <div class="year row" id="year-summary">
+   <h3>{{ year }}</h3><span>Opening<b>{{ r.opening|money }}</b></span><span>Net flows<b>{{ r.contributions|money }}</b></span>
+   <span>Gain / loss<b>{{ r.gain|money }}</b></span><span>Closing<b>{{ r.closing|money }}</b></span>
+   <span>Return<b>{{ r.rate|percent }}</b></span>
+   <a href="/transactions?account={{ account }}&amp;year={{ year }}">See flows →</a>
+  </div>
+ </article>
+ <article class="card">
+  <div class="row"><h2>Annual reconciliation</h2><a class="button" href="/performance?account={{ account }}&amp;download=true">Export CSV</a></div>
+  <div class="scroll"><table><thead><tr><th>Year</th><th>Opening</th><th>Net flows</th><th>Gain / loss</th><th>Closing</th><th>Return</th></tr></thead>
+  <tbody>{% for y,r in annual.items()|reverse %}
+   <tr {% if year==y %}class="selected"{% endif %}><td>{{ y }}</td><td>{{ r.opening|money }}</td><td>{{ r.contributions|money }}</td><td>{{ r.gain|money }}</td><td>{{ r.closing|money }}</td><td>{{ r.rate|percent }}</td></tr>
+  {% endfor %}</tbody></table></div>
+ </article>
+ {% else %}
+ <article class="card">
+  <div class="row"><h2>Contributions and withdrawals</h2><a class="button" href="/transactions?account={{ account }}&amp;year={{ year }}&amp;download=true">Export CSV</a></div>
+  <p>{{ flows|length }} entries · Net contributions <strong>{{ net|money }}</strong></p>
+  <table class="flows"><thead><tr><th>Date</th><th>Account</th><th>Amount</th></tr></thead>
+  <tbody>{% for day,item,value in flows|reverse %}
+   <tr><td>{{ day }}</td><td>{{ item.name }}<small>{{ item.number }}</small></td>
+   <td class="{{ 'negative' if value<0 else 'positive' }}">{{ value|money }}</td></tr>
+   {% else %}<tr><td colspan="3">No cash flows for this period.</td></tr>{% endfor %}
+  </tbody></table>
+ </article>
+ {% endif %}
+</main>
+</body>
+</html>
