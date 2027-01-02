@@ -756,6 +756,28 @@ valuation or discrepancy in accepted activity aborts the transaction. The
 checkpoint belongs to the scheduled journal only. Other data sources need
 their own evidence and overlap checks.
 
+### Historical performance
+
+The private conversion supplies dated, signed CAD flows and annual balances
+to `src/dashboard/closed_years.py`. Keep the original source row so two
+payments on the same day can coexist. Use decimal text for amounts, including
+fractions of a cent. Validate that consecutive openings and closings agree.
+Compare the saved records with the input and the calculated results with the
+private reference before committing. A matching replay adds nothing. A changed
+source or a mismatch requires reconciliation before replacement.
+
+Reporting accounts retain their identity across broker changes. Confirm current
+broker and savings links separately. Preserve independently dated broker closing
+evidence alongside the historical observations. Overlapping broker rows supply
+trade evidence without generating a second contribution. Insurance has its own
+flows and cash values and is excluded from the household calculation.
+
+`src/dashboard/performance.py` aggregates money in decimal, then solves the
+dated cash-flow equation numerically. Annual reports use the invested span.
+Lifetime uses a 365-day annualized rate and includes dated flows before the
+first available annual balance. Missing opening evidence or multiple solutions
+leave the corresponding return unavailable.
+
 ---
 
 ## File Responsibilities
