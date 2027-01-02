@@ -725,10 +725,19 @@ Household accounts always exports all closing balances. The demo includes
 fictional benchmarks. See the [differences from the mockup](docs/dashboard-spec.md#differences-between-the-closed-year-build-and-the-mockup)
 for the limits of the private snapshot and features still in development.
 
-**Private local view (Windows).** Run `./dev.ps1` without the demo flag.
-Startup requires both a verified snapshot and a dedicated development Google
-client. The local server binds to loopback. Use the exact callback
-`http://localhost:8010/auth/google/callback` and visit the app via localhost.
+**Private local view (Windows).** Create a Google OAuth web client for
+this dashboard. Register `http://localhost:8010/auth/google/callback`
+as an authorized redirect URI. The same client can also have the exact
+HTTPS callback for your production host. Keep the downloaded JSON outside
+the repository and stop the demo before setup.
+
+Run `./dev.ps1 -SetupGoogle <path-to-client-json>` once. Open
+[localhost:8010](http://localhost:8010), choose your Google account and
+verify the identity shown in PowerShell before typing `yes`. Setup has
+no access to reports. It refuses to replace an existing sign-in configuration.
+After setup, run `./dev.ps1` and sign in at the same address. The local
+server binds to loopback and requires the verified snapshot.
+
 Keep these two files in `%LOCALAPPDATA%\investment-rebalancer`, outside Git.
 
 - `performance.sqlite.dpapi` is the verified closed-year database protected
@@ -736,7 +745,7 @@ Keep these two files in `%LOCALAPPDATA%\investment-rebalancer`, outside Git.
   checking the approved source and replaying the conversion. It opens in
   memory. The dashboard never reads broker tokens or runs scheduled jobs.
 - `google.json` is a private JSON object with three string fields,
-  `client_id`, `client_secret` and `subject`. Use the dedicated web client's
+  `client_id`, `client_secret` and `subject`. Setup saves the dashboard client's
   credentials and the authorized user's verified Google OpenID Connect
   [subject ID](https://developers.google.com/identity/openid-connect/openid-connect#obtainuserinfo).
   Restrict access to your Windows account. Never commit this file.

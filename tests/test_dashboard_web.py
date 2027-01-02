@@ -1,6 +1,7 @@
 """Exercise local private access and synthetic reports without a live identity."""
 
 import csv
+import json
 import re
 from unittest.mock import AsyncMock, patch
 
@@ -8,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from src.dashboard import web
+from src.dashboard import setup_google, web
 from src.dashboard.database import open_database
 from src.dashboard.local_login import COOKIE, IDLE, LIFETIME, ORIGIN, LocalLogin
 
@@ -293,3 +294,42 @@ def test_missing_configuration_cannot_open_private_data(tmp_path, monkeypatch):
         pytest.raises(SystemExit, match="Google"),
     ):
         web.create_app()
+
+
+def test_local_enrollment_needs_verified_google_and_terminal_approval(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    client_file = tmp_path / "client.json"
+    settings = {
+        "client_id": "example-id",
+        "client_secret": "test-only",
+        "redirect_uris": [],
+    }
+    client_file.write_text(json.dumps({"web": settings}))
+    with pytest.raises(SystemExit, match="redirect URI"):
+        setup_google.setup(client_file)
+    settings["redirect_uris"].append(setup_google.CALLBACK)
+    client_file.write_text(json.dumps({"web": settings}))
+    login = LocalLogin("example-id", "test-only", "allowed")
+    monkeypatch.setattr(setup_google, "google_client", lambda *_: login.google)
+
+    def run(server):
+        with TestClient(server.config.app, base_url=ORIGIN) as client:
+            assert client.get("/overview").status_code == 404
+            assert sign_in(client, login, verified=False).status_code == 303
+            assert not server.should_exit
+            assert sign_in(client, login).status_code == 200
+            assert server.should_exit
+
+    monkeypatch.setattr(setup_google.uvicorn.Server, "run", run)
+    with (
+        patch("builtins.input", return_value="no"),
+        pytest.raises(SystemExit, match="No account"),
+    ):
+        setup_google.setup(client_file)
+    with patch("builtins.input", return_value="yes"):
+        setup_google.setup(client_file)
+    assert LocalLogin.from_settings().subject == "allowed"
+    with pytest.raises(SystemExit, match="already"):
+        setup_google.setup(client_file)
