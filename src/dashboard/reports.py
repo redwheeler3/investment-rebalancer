@@ -322,39 +322,37 @@ class Reports:
             zero=4 + high * scale,
         )
 
-    def _ledger(self, raw):
+    def _ledger(self):
         """Merge historical sources before filtering so credits cannot reappear."""
         flows = Counter()
-        if not raw:
-            for day, key, source_row, amount in reversed(self.entries(0)):
-                flows[key, day, amount] += 1
-                category = "withdrawal" if amount < 0 else "contribution"
-                yield {
-                    "day": day,
-                    "account": self.accounts[key],
-                    "net": amount,
-                    "currency": "CAD",
-                    "activity_type": category.capitalize(),
-                    "category": category,
-                    "source": "Tracker",
-                    "source_row": source_row,
-                }
+        for day, key, source_row, amount in reversed(self.entries(0)):
+            flows[key, day, amount] += 1
+            category = "withdrawal" if amount < 0 else "contribution"
+            yield {
+                "day": day,
+                "account": self.accounts[key],
+                "net": amount,
+                "currency": "CAD",
+                "activity_type": category.capitalize(),
+                "category": category,
+                "source": "Tracker",
+                "source_row": source_row,
+            }
         for row in self.activity:
             category = activity_category(row)
-            if not raw:
-                if category in PRESETS["flows"] or row["action"] == "GRT":
-                    continue
-                # A referral credit can be a recorded contribution. Preserve excess copies.
-                match = row["account_id"], row["day"], row["net"]
-                if (
-                    category == "fee"
-                    and row["currency"] == "CAD"
-                    and row["description"].strip().upper()
-                    in ("REFERRAL REWARD", "REFERRER REWARD")
-                    and flows[match]
-                ):
-                    flows[match] -= 1
-                    continue
+            if category in PRESETS["flows"] or row["action"] == "GRT":
+                continue
+            # A referral credit can be a recorded contribution. Preserve excess copies.
+            match = row["account_id"], row["day"], row["net"]
+            if (
+                category == "fee"
+                and row["currency"] == "CAD"
+                and row["description"].strip().upper()
+                in ("REFERRAL REWARD", "REFERRER REWARD")
+                and flows[match]
+            ):
+                flows[match] -= 1
+                continue
             yield {
                 **row,
                 "category": category,
@@ -365,17 +363,13 @@ class Reports:
     def transactions(self, account, year, kind, categories=(), security=""):
         """Match any selected activity type and all the other selected filters."""
         selected = set(categories) or PRESETS.get(kind, set())
-        raw = kind == "broker"
-        if not raw:
-            kind = next(
-                (key for key, group in PRESETS.items() if selected == group), "all"
-            )
+        kind = next((key for key, group in PRESETS.items() if selected == group), "all")
         years = {
             y for a in self.accounts.values() for y in self.history[a.name].balances
         }
         rows = []
         available = set()
-        for row in self._ledger(raw):
+        for row in self._ledger():
             available.add(row["category"])
             years.add(row["day"].year)
             if account and account != row["account"].key:
@@ -411,7 +405,7 @@ class Reports:
             ):
                 row["label"] = "Other · RESP beneficiary"
         net = None
-        if not raw and not security and (not selected or kind == "flows"):
+        if not security and (not selected or kind == "flows"):
             net = sum(
                 (row["net"] for row in rows if row["source"] == "Tracker"), Decimal(0)
             )

@@ -194,7 +194,7 @@ def create_app(*, demo: bool = False) -> FastAPI:
         account: int = 0,
         year: int | None = None,
         method: Literal["xirr", "twr"] = "xirr",
-        kind: Literal["all", "flows", "broker", "trades"] = "all",
+        kind: Literal["all", "flows", "trades"] = "all",
         security: str = "",
         download: bool = False,
     ):

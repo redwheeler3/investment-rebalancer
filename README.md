@@ -714,9 +714,8 @@ method and account. Transactions opens with **All activity**, combining verified
 Tracker flows with other Questrade records. Open **All activity** to choose
 one or more activity types, then apply them together. For example, combine
 dividends and reinvestments and select a security to see its history.
-Use **Settings → System health → View original Questrade records** to reconcile
-broker postings, including split withdrawals. Both views offer **Export CSV**.
-The CSV follows the activity types, account, security and year filters. Trades use the execution
+**Export CSV** follows the activity types, account, security and year filters.
+The database retains original broker postings for reconciliation. Trades use the execution
 date and retain settlement separately. Broker amounts stay in their original
 currency until verified historical CAD rates are available.
 **Settings → System health** shows broker export dates and counts separately

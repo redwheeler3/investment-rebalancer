@@ -36,7 +36,6 @@
 {% macro filters() %}
   <form class="filters{% if page=='transactions' %} activity-filters{% endif %}" action="/{{ page }}" autocomplete="off">
    {% if page=='transactions' %}
-   {% if kind=='broker' %}<input type="hidden" name="kind" value="broker">{% endif %}
    <button id="kind" type="button" aria-haspopup="dialog" aria-controls="typeDialog">All activity</button>
    <dialog id="typeDialog" aria-labelledby="typeHeading">
     <div class="row"><h2 id="typeHeading">Activity types</h2><button type="button" id="clearTypes">Clear selection</button></div>
@@ -83,9 +82,7 @@
  <div class="row title" id="report-title">
   <h1>{{ 'Portfolio overview' if page=='overview' else pages[page] }}</h1>
   {% if page in ('overview','performance') %}{{ filters() }}{% endif %}
-  {% if page=='transactions' and kind=='broker' %}
-  <a href="/transactions?account={{ account }}&amp;year={{ year }}">View all activity →</a>
-  {% elif page=='transactions' %}<span class="planned">Import Questrade history · Coming soon</span>{% endif %}
+  {% if page=='transactions' %}<span class="planned">Import Questrade history · Coming soon</span>{% endif %}
  </div>
  {% if page=='settings' %}
  <p class="subtitle">Household administration · Read-only snapshot</p>
@@ -137,7 +134,6 @@
   <div class="row bottom">
    <span>Net contributions<strong id="net-total">{{ lifetime.contributions|money }}</strong></span>
    <span><span id="gain-label">Lifetime gain</span><strong id="gain-total">{{ lifetime.gain|money }}</strong></span>
-   <a href="/performance?account={{ account }}">Explore returns →</a>
   </div>
   {% else %}
   <p>Lifetime figures need the earlier cash flows. <a href="/performance?account={{ account }}">See available years →</a></p>
@@ -236,7 +232,7 @@
  <article class="card health">
   <h2>System health</h2>
   <p>Collection times reflect the saved snapshot in Toronto time. Export dates show the first and last entries only.</p>
-  <div class="row"><h3>Broker coverage</h3><a href="/transactions?kind=broker&amp;year=0">View original Questrade records →</a></div>
+  <h3>Broker coverage</h3>
   {% for span in coverage %}
    <div class="broker">
     <b>{{ span.account.name }}</b>
@@ -254,14 +250,14 @@
   {% else %}<p>No linked broker accounts.</p>{% endfor %}
  </article>
  {% else %}
- {% if has_savings and kind!='broker' %}
+ {% if has_savings %}
  <article class="card">
   <div class="row"><h2>Saven statement</h2><button disabled>Upload CSV</button></div>
   <small class="note">Statement imports and transfer matching are coming soon.</small>
  </article>
  {% endif %}
  <article class="card">
-  <div class="row"><h2>{{ 'Original Questrade records' if kind=='broker' else 'Activity' }}</h2>{{ filters() }}</div>
+  <div class="row"><h2>Activity</h2>{{ filters() }}</div>
   <div id="chosenTypes"></div>
   {% if gaps %}
   <p class="gap">Broker collection gap · {{ gaps|join(', ') }}. <a href="/settings?account={{ account }}&amp;year={{ year }}">See System health →</a></p>
@@ -285,7 +281,7 @@
    {% else %}<td class="missing">—</td>{% endif %}
    <td data-field="Net" class="{{ 'negative' if r.net<0 else 'positive' }}">{{ r.net|money(r.currency) }}</td>
    <td>{{ r.source }}</td></tr>
-   {% else %}<tr><td colspan="8">No matching activity. <a href="/transactions?year=0{% if kind=='broker' %}&amp;kind=broker{% endif %}">Clear all filters</a></td></tr>{% endfor %}
+   {% else %}<tr><td colspan="8">No matching activity. <a href="/transactions?year=0">Clear all filters</a></td></tr>{% endfor %}
   </tbody></table></div>
   <div class="row bottom">
    {% if rows %}<a class="button" href="/transactions?{{ export_query }}">Export CSV</a>

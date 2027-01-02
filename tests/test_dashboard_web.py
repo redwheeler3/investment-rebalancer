@@ -57,9 +57,9 @@ def test_collection_gaps_follow_account_and_posting_year_until_repaired():
             """)
             )
         reports = web.Reports.load(engine)
-        assert reports.transactions(0, 2025, "broker")["gaps"] == ["Alex · TFSA"]
-        assert not reports.transactions(2, 0, "broker")["gaps"]
-        assert not reports.transactions(0, 2026, "broker")["gaps"]
+        assert reports.transactions(0, 2025, "all")["gaps"] == ["Alex · TFSA"]
+        assert not reports.transactions(2, 0, "all")["gaps"]
+        assert not reports.transactions(0, 2026, "all")["gaps"]
         with engine.begin() as db:
             db.execute(
                 text("""
@@ -69,7 +69,7 @@ def test_collection_gaps_follow_account_and_posting_year_until_repaired():
             )
             db.execute(text("INSERT INTO day_revision VALUES(1,3,'2026-01-01',1)"))
         reports = web.Reports.load(engine)
-        assert not reports.transactions(0, 2025, "broker")["gaps"]
+        assert not reports.transactions(0, 2025, "all")["gaps"]
         assert reports.transactions(1, 2026, "trades")["gaps"] == ["Alex · TFSA"]
         with engine.begin() as db:
             db.execute(
@@ -79,7 +79,7 @@ def test_collection_gaps_follow_account_and_posting_year_until_repaired():
             """)
             )
             db.execute(text("INSERT INTO day_revision VALUES(2,4,'2026-01-01',0)"))
-        assert not web.Reports.load(engine).transactions(0, 0, "broker")["gaps"]
+        assert not web.Reports.load(engine).transactions(0, 0, "all")["gaps"]
     finally:
         engine.dispose()
 
@@ -110,7 +110,7 @@ def test_all_activity_preserves_extra_rewards_and_excludes_broker_grants():
     combined = reports.transactions(key, day.year, "all")
     assert [row["source"] for row in combined["rows"]] == ["Tracker", "Questrade"]
     assert combined["net"] == amount
-    assert len(reports.transactions(key, day.year, "broker")["rows"]) == 3
+    assert len(reports.activity) == 3
 
 
 def test_other_keeps_beneficiary_and_unrecognized_records_visible():
@@ -123,17 +123,16 @@ def test_other_keeps_beneficiary_and_unrecognized_records_visible():
     (record,) = (row for row in reports.activity if row["action"] == "CBR")
     record.update(account_type="Individual RESP", description="BENE: Example")
     reports.activity.append(dict(record, action="UNKNOWN", source_row=999))
-    for kind in ("all", "broker"):
-        view = reports.transactions(0, 0, kind, ["other"])
-        assert [row["label"] for row in view["rows"]] == [
-            "Other · RESP beneficiary",
-            "Other",
-        ]
-        assert view["counts"]["other"] == 2
-        saved = csv.DictReader(
-            web.csv_report("transactions", view).body.decode().splitlines()
-        )
-        assert [row["Action"] for row in saved] == ["CBR", "UNKNOWN"]
+    view = reports.transactions(0, 0, "all", ["other"])
+    assert [row["label"] for row in view["rows"]] == [
+        "Other · RESP beneficiary",
+        "Other",
+    ]
+    assert view["counts"]["other"] == 2
+    saved = csv.DictReader(
+        web.csv_report("transactions", view).body.decode().splitlines()
+    )
+    assert [row["Action"] for row in saved] == ["CBR", "UNKNOWN"]
 
 
 def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts():
@@ -149,7 +148,6 @@ def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts()
         assert buy["Transaction date"] == "2025-12-31"
         assert buy["Settlement date"] == "2026-01-02"
         assert buy["Currency"] == "USD" and buy["Amount CAD"] == ""
-        (original,) = export("kind=broker&account=3&category=withdrawal")
         combined = export("account=3&year=2026")
         assert [row["Activity type"] for row in combined] == [
             "Dividend reinvestment",
@@ -160,7 +158,6 @@ def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts()
         assert (
             combined[2]["Source"] == "Tracker" and combined[2]["Amount CAD"] == "-900"
         )
-        assert original["Transaction date"] == "2026-04-07"
         assert combined[2]["Transaction date"] == "2026-04-05"
         assert (
             export("category=dividend&category=reinvestment&security=NTH")
