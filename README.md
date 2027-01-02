@@ -716,6 +716,9 @@ descriptions, gross amounts, action codes and source rows.
 The CSV follows the type, period and account filters. Trades use the execution
 date and retain settlement separately. Broker amounts stay in their original
 currency until verified historical CAD rates are available.
+**Settings → System health** shows broker export dates and counts separately
+from recorded collection attempts and gaps. Transactions flags only gaps
+within the selected account and period.
 Household accounts always exports all closing balances. The demo includes
 fictional benchmarks. See the [differences from the mockup](docs/dashboard-spec.md#differences-between-the-closed-year-build-and-the-mockup)
 for the limits of the private snapshot and features still in development.

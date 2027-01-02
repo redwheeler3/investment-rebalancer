@@ -2,12 +2,14 @@
 
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from math import prod
 
 from sqlalchemy import Engine, text
 
+from src.activity_history import broker_timestamp, closed_days
+from src.broker_cash import BROKER_ZONE
 from src.dashboard.activity_exports import HEADERS, load_activities, seed_activities
 from src.dashboard.closed_years import (
     AccountHistory,
@@ -43,11 +45,74 @@ class Account:
 
 
 @dataclass
+class BrokerCoverage:
+    account: Account
+    count: int = 0
+    first: date | None = None
+    last: date | None = None
+    reads: list[tuple[datetime, datetime, datetime, str]] = field(default_factory=list)
+    success: datetime | None = None
+    gaps: set[date] = field(default_factory=set)
+
+
+def _coverage(db, accounts, activity):
+    """Export dates describe observed entries. Only journal reads establish coverage."""
+    spans = {
+        key: BrokerCoverage(a) for key, a in accounts.items() if a.kind == "investment"
+    }
+    for row in activity:
+        span = spans[row["account_id"]]
+        span.count += 1
+        span.first = row["day"]
+        span.last = span.last or row["day"]
+
+    for key, observed, start, end, status in db.execute(
+        text("""
+        SELECT a.id, r.observed_at, r.start_at, r.end_at, r.status
+        FROM activity_read r JOIN reporting_account a ON a.broker_id=r.account_id
+        ORDER BY r.observed_at, r.id
+    """)
+    ):
+        times = [
+            broker_timestamp(t).astimezone(BROKER_ZONE) for t in (observed, start, end)
+        ]
+        spans[key].reads.append((*times, status))
+    for span in spans.values():
+        if not span.reads:
+            continue
+        first = min(start for _, start, _, _ in span.reads)
+        last = max(end for _, _, end, _ in span.reads)
+        span.gaps = set(closed_days(first, last))
+        for observed, start, end, status in span.reads:
+            if status == "ok":
+                span.success = observed
+                span.gaps.difference_update(closed_days(start, end))
+
+    # A disputed revision may contain no activity rows at all.
+    for key, day in db.execute(
+        text("""
+        WITH latest AS (
+            SELECT r.account_id, max(d.id) AS revision
+            FROM day_revision d JOIN activity_read r ON r.id=d.read_id
+            GROUP BY r.account_id, d.broker_day
+        )
+        SELECT a.id, d.broker_day FROM latest l
+        JOIN day_revision d ON d.id=l.revision
+        JOIN reporting_account a ON a.broker_id=l.account_id
+        WHERE d.disputed
+    """)
+    ):
+        spans[key].gaps.add(date.fromisoformat(day))
+    return spans
+
+
+@dataclass
 class Reports:
     history: dict[str, AccountHistory]
     accounts: dict[int, Account]
     through: int
     activity: list[dict]
+    coverage: dict[int, BrokerCoverage]
     marks: dict[date, dict[str, Decimal]] = field(default_factory=dict)
     benchmarks: dict[int, tuple[float, float]] = field(default_factory=dict)
 
@@ -75,7 +140,10 @@ class Reports:
                 )
                 for key, label, kind, number, savings in rows
             }
-            return cls(history, accounts, through, load_activities(db))
+            activity = load_activities(db)
+            return cls(
+                history, accounts, through, activity, _coverage(db, accounts, activity)
+            )
 
     def year_rows(self, account):
         label = self.accounts[account].name if account else None
@@ -210,7 +278,6 @@ class Reports:
     def transactions(self, account, year, kind):
         """Keep the broker evidence out of the independently verified flow totals."""
         entries = self.entries(account)
-        coverage = {}
         years = {day.year for day, *_ in entries}
         rows = []
         for item in self.accounts.values():
@@ -221,11 +288,6 @@ class Reports:
             if account and account != key:
                 continue
             years.add(day.year)
-            span = coverage.setdefault(
-                key, {"account": self.accounts[key], "last": day, "count": 0}
-            )
-            span["first"] = day
-            span["count"] += 1
             if year and day.year != year:
                 continue
             if kind == "broker" or (kind == "trades" and row["trade"]):
@@ -250,7 +312,15 @@ class Reports:
             "through": self.through,
             "kind": kind,
             "rows": rows,
-            "coverage": coverage.values(),
+            "gaps": [
+                span.account.name
+                for key, span in self.coverage.items()
+                if (not account or key == account)
+                and any(
+                    d.year <= self.through and (not year or d.year == year)
+                    for d in span.gaps
+                )
+            ],
             "net": sum((row["net"] for row in rows), Decimal(0))
             if kind == "flows"
             else None,

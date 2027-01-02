@@ -189,7 +189,7 @@ def create_app(*, demo: bool = False) -> FastAPI:
     @app.get("/{page}")
     async def report(
         request: Request,
-        page: Literal["overview", "performance", "transactions"],
+        page: Literal["overview", "performance", "transactions", "settings"],
         account: int = 0,
         year: int | None = None,
         method: Literal["xirr", "twr"] = "xirr",
@@ -204,7 +204,15 @@ def create_app(*, demo: bool = False) -> FastAPI:
         if account and account not in reports.accounts:
             raise HTTPException(404)
         period = year if year is not None else reports.through
-        if page == "transactions":
+        if page == "settings":
+            if download:
+                raise HTTPException(404)
+            data = {
+                "account": account,
+                "year": period,
+                "coverage": reports.coverage.values(),
+            }
+        elif page == "transactions":
             data = reports.transactions(account, period, kind)
             if period and period not in data["years"]:
                 if download:

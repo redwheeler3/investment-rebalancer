@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from src.dashboard import web
 from src.dashboard.database import open_database
@@ -40,6 +41,47 @@ def test_demo_cannot_switch_to_private_data():
         household_csv = client.get("/overview?account=3&download=true").text
         assert len(list(csv.DictReader(household_csv.splitlines()))) == 4
         assert web.csv_label(" =1+1").startswith("'")
+
+
+def test_collection_gaps_follow_account_and_posting_year_until_repaired():
+    engine = open_database()
+    try:
+        web.seed_demo(engine)
+        with engine.begin() as db:
+            # Toronto Dec 31 failed. A successful empty Jan 1 and partial Jan 2 follow.
+            db.execute(
+                text("""
+                INSERT INTO activity_read VALUES
+                (1,1,'2026-01-01T05:00:00Z','2025-12-31T05:00:00Z','2026-01-01T04:59:59.999999Z','http_504'),
+                (2,1,'2026-01-02T19:00:00Z','2026-01-01T05:00:00Z','2026-01-02T19:00:00Z','ok')
+            """)
+            )
+        reports = web.Reports.load(engine)
+        assert reports.transactions(0, 2025, "broker")["gaps"] == ["Alex · TFSA"]
+        assert not reports.transactions(2, 0, "broker")["gaps"]
+        assert not reports.transactions(0, 2026, "broker")["gaps"]
+        with engine.begin() as db:
+            db.execute(
+                text("""
+                INSERT INTO activity_read VALUES
+                (3,1,'2026-01-02T20:00:00Z','2025-12-31T05:00:00Z','2026-01-02T20:00:00Z','ok')
+            """)
+            )
+            db.execute(text("INSERT INTO day_revision VALUES(1,3,'2026-01-01',1)"))
+        reports = web.Reports.load(engine)
+        assert not reports.transactions(0, 2025, "broker")["gaps"]
+        assert reports.transactions(1, 2026, "trades")["gaps"] == ["Alex · TFSA"]
+        with engine.begin() as db:
+            db.execute(
+                text("""
+                INSERT INTO activity_read VALUES
+                (4,1,'2026-01-02T21:00:00Z','2026-01-01T05:00:00Z','2026-01-02T21:00:00Z','ok')
+            """)
+            )
+            db.execute(text("INSERT INTO day_revision VALUES(2,4,'2026-01-01',0)"))
+        assert not web.Reports.load(engine).transactions(0, 0, "broker")["gaps"]
+    finally:
+        engine.dispose()
 
 
 def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts():
@@ -114,7 +156,7 @@ def sign_in(client, login, subject="allowed", verified=True):
 
 def test_private_reports_require_an_approved_google_session(private):
     client, login = private
-    for page in ("overview", "performance", "transactions"):
+    for page in ("overview", "performance", "transactions", "settings"):
         assert "Continue with Google" in client.get("/" + page + "?demo=true").text
         assert client.get("/" + page + "?download=true").status_code == 401
     assert sign_in(client, login, "unapproved").headers["location"] == "/?signin=denied"
@@ -127,6 +169,8 @@ def test_private_reports_require_an_approved_google_session(private):
     assert "httponly" in flags and "secure" in flags and "max-age" not in flags
     token = client.cookies.get(COOKIE)
     page = client.get("/overview")
+    assert "Broker coverage" in client.get("/settings").text
+    assert client.get("/settings?download=true").status_code == 404
     assert (
         "Local development" in page.text and "no-store" in page.headers["cache-control"]
     )

@@ -24,7 +24,7 @@
   </div>
   <nav aria-label="Main">
    {% for key,title in pages.items() %}
-   {% if key in ('overview','performance','transactions') %}
+   {% if key in ('overview','performance','transactions','settings') %}
    <a href="/{{ key }}?account={{ account }}&amp;year={{ year }}" {% if key==page %}aria-current="page"{% endif %}>{{ title }}</a>
    {% else %}
    <span aria-disabled="true" title="Coming soon">{{ title }}<span class="sr-only"> · Coming soon</span></span>
@@ -63,10 +63,12 @@
 <main class="wrap">
  <div class="row title" id="report-title">
   <h1>{{ 'Portfolio overview' if page=='overview' else pages[page] }}</h1>
-  {% if page!='transactions' %}{{ filters() }}{% endif %}
+  {% if page in ('overview','performance') %}{{ filters() }}{% endif %}
   {% if page=='transactions' %}<span class="planned">Import Questrade history · Coming soon</span>{% endif %}
  </div>
- {% if page=='overview' %}
+ {% if page=='settings' %}
+ <p class="subtitle">Household administration · Read-only snapshot</p>
+ {% elif page=='overview' %}
  <details class="freshness">
   <summary>Dec 31, {{ through }} · Historical snapshot · Data sources</summary>
   <p>Values and cash flows come from verified closed years. Current balances, quotes and live broker activity are coming soon.</p>
@@ -203,6 +205,33 @@
  {% endfor %}
  {% elif page=='performance' %}
  {% include 'performance.html' %}
+ {% elif page=='settings' %}
+ <div class="row settings-tabs">
+  {% for name in ['Connections','Import history','Portfolio rules','Users'] %}
+  <button disabled>{{ name }} · Soon</button>
+  {% endfor %}
+  <span class="button">System health</span>
+ </div>
+ <article class="card health">
+  <h2>System health</h2>
+  <p>Collection times reflect the saved snapshot in Toronto time. Export dates show the first and last entries only.</p>
+  <h3>Broker coverage</h3>
+  {% for span in coverage %}
+   <div class="broker">
+    <b>{{ span.account.name }}</b>
+    <span>{% if span.count %}{{ span.first }}{% if span.first!=span.last %} – {{ span.last }}{% endif %} · {{ span.count }} {{ 'entry' if span.count==1 else 'entries' }}{% else %}No export entries{% endif %}</span>
+    {% if span.reads %}
+    <small>Last attempt · {{ span.reads[-1][0].strftime('%Y-%m-%d %H:%M') }} · Last success · {{ span.success.strftime('%Y-%m-%d %H:%M') if span.success else 'None recorded' }}</small>
+    <details><summary>Collection history</summary>
+     {% for observed,start,end,status in span.reads|reverse %}
+     <p>{{ observed.strftime('%Y-%m-%d %H:%M') }} · {{ start.date() }} – {{ end.strftime('%Y-%m-%d %H:%M') }} · {{ status|replace('_',' ')|upper }}</p>
+     {% endfor %}
+    </details>
+    {% else %}<small>No collection attempts recorded</small>{% endif %}
+    {% if span.gaps %}<p class="gap">Missing or disputed broker days · {{ span.gaps|sort|join(', ') }}</p>{% endif %}
+   </div>
+  {% else %}<p>No linked broker accounts.</p>{% endfor %}
+ </article>
  {% else %}
  {% if has_savings %}
  <article class="card">
@@ -210,16 +239,11 @@
   <small class="note">Statement imports and transfer matching are coming soon.</small>
  </article>
  {% endif %}
- <details class="card coverage">
-  <summary>Broker coverage · {{ coverage|length }} {{ 'account' if coverage|length==1 else 'accounts' }}</summary>
-  <p>First and last entries in the Questrade exports for this selection. Dates do not establish continuous coverage.</p>
-  {% for span in coverage %}
-   <div class="row"><b>{{ span.account.name }}</b>
-    <span>{{ span.first }} – {{ span.last }} · {{ span.count }} {{ 'entry' if span.count==1 else 'entries' }}</span></div>
-  {% else %}<p>No Questrade export for this selection.</p>{% endfor %}
- </details>
  <article class="card">
   <div class="row"><h2>Activity</h2>{{ filters() }}</div>
+  {% if gaps %}
+  <p class="gap">Broker collection gap · {{ gaps|join(', ') }}. <a href="/settings?account={{ account }}&amp;year={{ year }}">See System health →</a></p>
+  {% endif %}
   {% if kind=='flows' %}
    <p class="note">Verified cash flows used for performance. Choose Questrade activity to see broker records.</p>
   {% else %}

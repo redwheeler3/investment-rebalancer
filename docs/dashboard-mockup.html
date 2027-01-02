@@ -626,7 +626,7 @@ button:disabled{opacity:.45;cursor:default}
 <div class="row"><h2>Data freshness</h2><small>January 15, 2027 · Pacific time</small></div>
 <div class="line brokerSource">Market prices<span>Market closed · Jan 15, 1:00 pm</span></div>
 <div class="line brokerSource">Holdings and cash<span>Jan 15, 2:00 pm</span></div>
-<div class="line brokerSource">Broker activity<a href="#transactions" id="activityLink">Current →</a></div>
+<div class="line brokerSource">Broker activity<a href="#health" id="activityLink">Current →</a></div>
 <div class="line" id="bankSource">Saven · last activity <a href="#savenImport">Upload CSV</a><span id="bankStamp">Jan 13, 2027</span></div>
 <div class="line policySource">Insurance · cash value<span id="insuranceStamp"></span></div>
 <div class="line policySource">Insurance · death benefit<span id="coverageStamp"></span></div>
@@ -750,11 +750,11 @@ button:disabled{opacity:.45;cursor:default}
 <div id="importStatus" role="status"></div>
 <div class="receipt" id="savenUndo" hidden><small>Jan 15, 2027 · Latest Saven import</small><button class="inlineLink" id="undoSaven">Undo import</button></div>
 </article>
-<details class="card"><summary id="coverageTitle">Broker coverage</summary><div id="coverage"></div></details>
 <article class="card" id="activity">
 <div class="row"><h2>Activity</h2><div class="choices">
 <select id="kind" aria-label="Activity type"><option>All activity</option><option>Contributions and withdrawals</option><option>Buys and sells</option></select>
 <select id="filter" aria-label="Transaction account"></select><select id="period" aria-label="Transaction year"></select></div></div>
+<p class="notice" id="activityGap" hidden>Alex’s RRSP · Missing broker activity for January 14, 2027. <a href="#health">See System health →</a></p>
 <p class="sub">Buy and sell dates reflect execution. Prices and fees are in the trading currency.</p>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>Net (CAD)</th><th>Source</th></tr></thead><tbody id="ledger"></tbody></table></div>
 <div class="line"><button class="csv" id="activityCsv">Export CSV</button><b id="net"></b></div></article>
@@ -907,7 +907,8 @@ button:disabled{opacity:.45;cursor:default}
 <div class="row"><h2>System health</h2><small>Jan 15, 2027 · Pacific time</small></div>
 <div id="healthRows"></div>
 <p id="healthNote">Suspension is normal between visits. The external monitor checks for missing results even while the dashboard is asleep.</p>
-<a href="#transactions">Inspect account coverage →</a>
+<h3>Broker coverage</h3>
+<div id="coverage"></div>
 </article>
 </section>
 </main>
@@ -1668,6 +1669,7 @@ function ledger(){
  const section=el('transactions');
  if(!section.hidden)section.style.minHeight=Math.max(0,innerHeight-section.getBoundingClientRect().top)+'px';
  const n=Number(el('filter').value),y=+el('period').value,kind=el('kind').value;
+ el('activityGap').hidden=!(gap&&(!n||n===2)&&(!y||y===2027));
  const brokerEvents=[...securityEntries,...conversionEvents()];
  const all=[...flows,...otherActivity,...brokerEvents];
  const activity={
@@ -1701,16 +1703,12 @@ function ledger(){
 el('period').onchange=el('kind').onchange=ledger;
 const gap=example==='gap';
 function coverage(){
- el('coverageTitle').textContent=gap?'Broker coverage · 1 gap':'Broker coverage · '+accounts.filter(a=>a!==savings).length+(localPreview?' accounts at capture':' accounts current');
- el('coverage').innerHTML=accounts.filter(a=>a!==savings).map(a=>
-   '<div class="line">'+a.name+' '+(gap&&a.id===2?tag('36 hours since last check','warn'):tag('Jan 15 · 2:00 pm'))+'</div>').join('');
- if(gap)el('coverage').innerHTML+='<p class="notice">Alex’s RRSP activity is incomplete. '+(localPreview?'The gap is present in this snapshot.':'The next sync will retry the missing dates.')+'</p>';
  el('activityLink').textContent=gap?'Check activity gap →':'Jan 15, 2:00 pm →';
  el('activityLink').classList.toggle('warn',gap);
  for(const s of ['overview','performance']){
    const old=el(s).querySelector('.coverage-gap');
    if(old)old.remove();
-   if(gap&&[0,2].includes(+el('scope').value))el(s).querySelector('.title').insertAdjacentHTML('afterend','<div class="notice coverage-gap" style="margin-bottom:16px">Provisional returns · RRSP collection gap. <a href="#transactions">Check coverage</a></div>');
+   if(gap&&[0,2].includes(+el('scope').value))el(s).querySelector('.title').insertAdjacentHTML('afterend','<div class="notice coverage-gap" style="margin-bottom:16px">Provisional returns · RRSP collection gap. <a href="#health">Check coverage</a></div>');
  }
 }
 
@@ -2464,6 +2462,9 @@ const healthRows=localPreview?[
  ['Notifications','Private channel · Test delivered']
 ];
 el('healthRows').innerHTML=healthRows.map(([name,v])=>'<div class="line"><span>'+name+'</span><b>'+v+'</b></div>').join('');
+el('coverage').innerHTML=accounts.filter(a=>a!==savings).map(a=>
+ '<div class="line">'+a.name+' '+(gap&&a.id===2?tag('Jan 14 · Missing','warn'):tag('Jan 15 · 2:00 pm'))+'</div>').join('');
+if(gap)el('coverage').innerHTML+='<p class="notice">Alex’s RRSP activity is incomplete. '+(localPreview?'The gap is present in this snapshot.':'The next sync will retry the missing dates.')+'</p>';
 settingsPage('connections');
 // The offline uploader only accepts this exact demo file. Production uses
 // the existing Python adapter and private transfer ledger on the server.

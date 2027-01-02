@@ -74,6 +74,12 @@ def _days(start, end):
         start += DAY
 
 
+def closed_days(start: datetime, end: datetime):
+    """A read through part of today's Toronto session cannot close that day."""
+    last = end.date() if end.time() == time.max else end.date() - DAY
+    return _days(start.date(), last)
+
+
 def _windows(since, now, complete):
     """Repair missing closed days oldest first, then overlap the last 30 days."""
     recent = now.date() - (WINDOW - 1) * DAY
@@ -157,9 +163,7 @@ class ActivityHistory:
         if event["status"] != "ok":
             return
         self.through[account] = max(end, self.through.get(account, end))
-        # A partial read of today must be repeated before it counts as a full day.
-        last = end.date() if end.time() == time.max else end.date() - DAY
-        self.complete[account].update(_days(start.date(), last))
+        self.complete[account].update(closed_days(start, end))
         for key, rows in event["changes"].items():
             day = date.fromisoformat(key)
             self.days[account][day] = rows
