@@ -376,6 +376,7 @@ The private repo contains the live state the app reads through
 | `src/report_builder.py` | Assembles all report data (trades, projections, history) for display |
 | `src/display.py` | Terminal rendering with Rich (tables, charts, formatting) |
 | `src/history.py` | Portfolio value history — ATH tracking and YTD chart data (day P&L is computed in `display.py` from previous-close prices) |
+| `src/activity_history.py` | Posted activities, coverage and account valuations for the dashboard handoff |
 | `src/encrypted_state.py` | In-memory SOPS/age decryption and atomic ciphertext persistence |
 | `src/tactical.py` | Tactical defensive deployment — drawdown-based dynamic target adjustment |
 | `src/questrade_client.py` | Questrade API client (OAuth token rotation, positions, quotes) |
@@ -666,6 +667,23 @@ two jobs cannot race to consume the same single-use Questrade refresh token.
 
 This gives you automated token refresh without storing live credentials in the
 public repo or plaintext credentials and financial state in the private repo.
+
+### Optional dashboard history collection
+
+To collect before the [dashboard handoff](docs/dashboard-spec.md#retiring-the-private-state-repository),
+add `--collect-since YYYY-MM-DD` to the **existing private workflow's** `python main.py --sync`
+command. Use the first Toronto date that needs coverage. Keep the same date on
+subsequent runs. The collector always rereads the most recent 30 calendar days
+for late postings, even when the requested start is more recent.
+
+This option makes live account requests using the scheduled job's authenticated
+clients. Keep one scheduler. Local dashboard development uses offline snapshots.
+Without the option the job continues its normal portfolio sync.
+
+The job writes `data/dashboard_history.jsonl` as SOPS binary ciphertext in the
+private state repository. Keep the final publication step enabled on successful
+and failed runs. Confirm both collection and publication before relying on
+coverage. See [collection behaviour](docs/architecture.md#dashboard-history-capture).
 
 ---
 

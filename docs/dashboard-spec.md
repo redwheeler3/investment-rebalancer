@@ -276,7 +276,7 @@ SQLite holds the versioned portfolio configuration. New households set up their 
 
 ## Collect activity first
 
-The [workflow template](../templates/private-state-repo/portfolio_sync.yml) runs at 10:00 and 22:00 UTC. Preserve both runs through the transition. Existing [scheduled sync](../main.py) records household values and selectively consults activities for transfers and redemption eligibility. Neither provides complete history across all accounts. The hosted service will own collection once the [handoff checks](#retiring-the-private-state-repository) pass.
+The [workflow template](../templates/private-state-repo/portfolio_sync.yml) runs at 10:00 and 22:00 UTC. Preserve both runs through the transition. The default [scheduled sync](../main.py) records household values and selectively consults activities for transfers and redemption eligibility. The [opt-in collector](architecture.md#dashboard-history-capture) adds all-account activity and reconciled valuations to the same writer. Import its encrypted journal and compare accepted rows, unresolved revisions and interval coverage before the [hosted handoff](#retiring-the-private-state-repository). A code deployment alone does not establish live coverage.
 
 [Questrade's activities reference](https://www.questrade.com/api/documentation/rest-operations/account-calls/accounts-id-activities) limits one request to **31 days**. Its [REST overview](https://www.questrade.com/api) describes 16 months of account data generally. The endpoint does not guarantee that lookback for every activity. Do not use either number as an expiry deadline. Establish actual retrievable coverage against known statement rows during rollout.
 

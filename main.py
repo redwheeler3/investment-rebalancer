@@ -14,6 +14,8 @@ import math
 import os
 import subprocess
 import sys
+from dataclasses import asdict
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import requests
@@ -26,6 +28,8 @@ if sys.platform == "win32":
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8")
 
+from src.activity_history import ActivityGap, ActivityHistory
+from src.broker_cash import BROKER_ZONE
 from src.display import console, display_full_report
 from src.external_accounts import (
     ExternalAccountConfig,
@@ -38,9 +42,9 @@ from src.fixed_income import fixed_income_budget
 from src.fx_conversions import calculate_currency_needs
 from src.fx_rate import MarketRateUnavailable, fetch_dlr_quotes, get_usd_to_cad_rate
 from src.fx_targets import resolve_targets
-from src.history import get_all_time_high, record_value, household_date
+from src.history import get_all_time_high, household_date, record_value
 from src.models import get_transient_status
-from src.paths import get_config_dir, get_state_root, get_tokens_dir
+from src.paths import get_config_dir, get_data_dir, get_state_root, get_tokens_dir
 from src.portfolio import (
     build_allocation_snapshot,
     build_portfolio,
@@ -59,12 +63,12 @@ from src.rebalancer import (
 )
 from src.redemption import parse_redemption_holding_months
 from src.report_builder import build_report_data
+from src.state_sync import StateSyncError, prepare_state, sync_state
 from src.tactical import (
     evaluate_tactical_posture,
     parse_tactical_config,
     resolve_tactical_targets,
 )
-from src.state_sync import StateSyncError, prepare_state, sync_state
 from src.transfer_tracking import reconcile_transfer_activity
 
 
@@ -212,7 +216,7 @@ def _validate_resolved_targets(targets: dict):
         )
 
 
-def run_scheduled_sync():
+def run_scheduled_sync(*, collect_since: date | None = None):
     """Scheduled sync mode used by GitHub Actions.
 
     Refreshes all Questrade OAuth tokens (single rotation per token file)
@@ -225,18 +229,23 @@ def run_scheduled_sync():
         accounts,
         targets,
         transient_symbols,
-        _norberts_gambit_fee_cad,
+        norberts_gambit_fee_cad,
         fx_target_rules,
-        _drift_trade_threshold_pct,
+        drift_trade_threshold_pct,
         redemption_rules,
-        _gic_account_types,
-        _gic_min_buy_cad,
+        gic_account_types,
+        gic_min_buy_cad,
         tactical_config,
         external_accounts,
     ) = load_config()
     prepare_state(a["token_file"] for a in accounts)
-    # Missing/corrupt external balances must fail before history or tactical state.
-    external_balances = load_external_balances(external_accounts)
+    history = None
+    if collect_since is not None:
+        if collect_since > datetime.now(BROKER_ZONE).date():
+            raise ValueError("Collection start is in the future.")
+        history = ActivityHistory(get_data_dir() / "dashboard_history.jsonl")
+    else:
+        external_balances = load_external_balances(external_accounts)
 
     all_ok = True
     clients = []
@@ -266,19 +275,41 @@ def run_scheduled_sync():
             print(f"  ✗ {name} token refresh FAILED: {e}")
             all_ok = False
 
+    # Capture posted activity before any FX, savings or pricing failure can
+    # prevent a valuation. Use the same authenticated clients as the planner.
+    gap = None
+    if history is not None:
+        try:
+            count = history.collect(clients, collect_since, datetime.now(UTC))
+            print(f"  ✓ Saved activity coverage for {count} brokerage accounts.")
+        except ActivityGap as error:
+            # A posting gap affects performance history. Keep today's independent
+            # valuation and drift checks, but still fail the collection job.
+            gap = error
+            print(f"  ⚠ {error}")
     if not all_ok:
         sys.exit(1)
+    if history is not None:
+        external_balances = load_external_balances(external_accounts)
 
     as_of = household_date()
     try:
         usd_to_cad_rate = get_usd_to_cad_rate(client=clients[0])
-    except (MarketRateUnavailable, requests.Timeout, requests.ConnectionError) as error:
-        print(f"  ⚠ Could not snapshot portfolio value: {error}")
-        return
-    except requests.HTTPError as error:
-        if getattr(error.response, "status_code", None) not in RETRYABLE_HTTP_STATUSES:
+    except (
+        MarketRateUnavailable,
+        requests.Timeout,
+        requests.ConnectionError,
+        requests.HTTPError,
+    ) as error:
+        if (
+            isinstance(error, requests.HTTPError)
+            and getattr(error.response, "status_code", None)
+            not in RETRYABLE_HTTP_STATUSES
+        ):
             raise
         print(f"  ⚠ Could not snapshot portfolio value: {error}")
+        if gap:
+            raise gap from None
         return
     portfolio = build_portfolio(clients, usd_to_cad_rate, redemption_rules)
     attach_external_balances(portfolio, external_balances, external_accounts)
@@ -286,6 +317,21 @@ def run_scheduled_sync():
     reconcile_transfer_activity(
         portfolio, external_balances, clients, transfer_accounts
     )
+    if history is not None:
+        rules = {
+            "targets": targets,
+            "fx_target_rules": fx_target_rules,
+            "tactical_deployment": asdict(tactical_config) if tactical_config else None,
+            "transient_symbols": transient_symbols,
+            "norberts_gambit_fee_cad": norberts_gambit_fee_cad,
+            "drift_trade_threshold_pct": drift_trade_threshold_pct,
+            "gic_account_types": gic_account_types,
+            "gic_min_buy_cad": gic_min_buy_cad,
+            "redemption_holding_months": {
+                k: v.minimum_months for k, v in redemption_rules.items()
+            },
+        }
+        history.record_valuation(portfolio, usd_to_cad_rate, rules, datetime.now(UTC))
     record_value(portfolio.total_value_cad, as_of=as_of)
     print(f"  ✓ Portfolio value recorded: ${portfolio.total_value_cad:,.2f}")
 
@@ -332,6 +378,8 @@ def run_scheduled_sync():
         with open(github_output, "a") as f:
             f.write(f"accuracy={accuracy:.1f}\n")
 
+    if gap:
+        raise gap
     print("\nPortfolio sync complete.")
 
 
@@ -662,8 +710,17 @@ def main():
     parser.add_argument(
         "--sync", action="store_true", help="Refresh tokens and record a snapshot"
     )
-    if parser.parse_args().sync:
-        run_scheduled_sync()
+    parser.add_argument(
+        "--collect-since",
+        type=date.fromisoformat,
+        metavar="YYYY-MM-DD",
+        help="With --sync, collect encrypted dashboard history from this broker date",
+    )
+    args = parser.parse_args()
+    if args.collect_since and not args.sync:
+        parser.error("--collect-since requires --sync")
+    if args.sync:
+        run_scheduled_sync(collect_since=args.collect_since)
     else:
         _pull_latest()
         run_rebalancer()

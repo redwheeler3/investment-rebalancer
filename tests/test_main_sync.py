@@ -1,5 +1,7 @@
 """Tests for scheduled-sync failure handling."""
 
+import json
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -71,6 +73,61 @@ def test_scheduled_sync_keeps_market_snapshot_best_effort(capsys):
     output = capsys.readouterr().out
     assert "Could not snapshot portfolio value: market unavailable" in output
     assert "Accuracy:" not in output
+
+
+@pytest.mark.parametrize("failure", [None, "fx", "activity"])
+def test_collect_history_keeps_independent_evidence(tmp_path, monkeypatch, failure):
+    """A pricing outage cannot lose activity, or an activity gap erase a valuation."""
+    config = _config()
+    config[1]["ETF"] = 100
+    since = datetime.now(main.BROKER_ZONE).date()
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    with (
+        patch("main.load_config", return_value=config),
+        patch("main.prepare_state"),
+        patch("main.get_tokens_dir", return_value=tmp_path),
+        patch("main.get_data_dir", return_value=tmp_path),
+        patch("main.QuestradeClient") as connect,
+        patch("main.get_usd_to_cad_rate", return_value=1.25) as fx,
+        patch("src.activity_history.write_encrypted_text") as save,
+        patch("main.record_value") as record,
+    ):
+        client = connect.return_value
+        client.account_type_display_overrides = {}
+        client.get_accounts.return_value = [{"number": "0007", "type": "TFSA"}]
+        client.get_activities.return_value = []
+        client.get_positions.return_value = []
+        client.get_balances.return_value = {
+            "perCurrencyBalances": [
+                {"currency": "CAD", "cash": 100},
+                {"currency": "USD", "cash": 40},
+            ]
+        }
+        if failure == "fx":
+            fx.side_effect = main.MarketRateUnavailable("unavailable")
+        if failure == "activity":
+            client.get_activities.side_effect = main.requests.Timeout("private data")
+            with pytest.raises(main.ActivityGap):
+                main.run_scheduled_sync(collect_since=since)
+        else:
+            main.run_scheduled_sync(collect_since=since)
+
+    connect.assert_called_once()
+    path, content = save.call_args.args
+    assert path == tmp_path / "dashboard_history.jsonl"
+    assert "private data" not in content and "primary.json" not in content
+    events = [json.loads(line) for line in content.splitlines()]
+    assert events[0]["kind"] == "activity"
+    assert events[0]["status"] == ("unavailable" if failure == "activity" else "ok")
+    if failure == "fx":
+        record.assert_not_called()
+        assert len(events) == 1
+    else:
+        record.assert_called_once()
+        assert (
+            events[1]["accounts"]["0007"]["value_cad"] == events[1]["total_cad"] == 150
+        )
+        assert events[1]["rules"]["targets"] == {"ETF": 100}
 
 
 def test_scheduled_sync_validates_before_rotating_tokens():

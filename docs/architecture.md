@@ -710,6 +710,34 @@ GitHub Actions runs `python main.py --sync` on a schedule. This mode:
 
 Scheduled sync publishes each replacement token immediately. After sync, the workflow invokes `python -m src.state_sync` to validate and publish remaining encrypted state, including recovery after a failed run. The concurrency group serializes scheduled and manually dispatched jobs. The drift alert uses the displayed one-decimal accuracy. A separate workflow failure alert measures elapsed time since the first consecutive failure.
 
+### Dashboard history capture
+
+With [collection enabled](../README.md#optional-dashboard-history-collection), the
+scheduled writer discovers accounts on each authenticated login before pricing
+or loading external balances. It uses the existing activity client and retry
+budget. Missing or duplicate account numbers prevent a household valuation.
+An activity gap still permits independent valuation and drift checks and fails
+the run so the workflow can signal the problem. Credential and storage failures
+stop further work.
+
+The encrypted journal records attempted intervals, including quiet accounts.
+It stores changed Toronto days as complete lists, preserving repeated identical
+rows and the original order. Replay accepts a day's replacement list only when
+all previous occurrences remain accounted for. A disappearing or replaced row
+leaves the accepted list intact and records a dispute. The next run retries
+disputed and missing days, oldest first. A partial day never closes a full day.
+
+Valuations use the planner's account totals. Each observation keeps native
+positions, cash and observation times, the exchange rate, external balances,
+transfer adjustments and strategy inputs. Account values plus savings plus
+transit less temporary source offsets must agree with the household value.
+A scheduled observation alone cannot establish an intraday cash-flow valuation.
+
+The journal is a temporary migration source for the encrypted writer. The
+writer re-encrypts the complete file on save. Monitor its size during the
+transition. Retire this storage path once the hosted database has imported
+and verified the records and owns collection.
+
 ---
 
 ## File Responsibilities
@@ -732,6 +760,7 @@ Scheduled sync publishes each replacement token immediately. After sync, the wor
 | `report_builder.py` | Report assembly — bundles display data |
 | `display.py` | Terminal rendering — Rich tables and charts |
 | `history.py` | Persistence — ATH tracking, YTD chart data |
+| `activity_history.py` | Broker activity intervals, day revisions and account-level valuations |
 | `models.py` | Shared types — TradeRecommendation, TransientAlert |
 | `external_providers.py` | External adapter registry — parser selection by provider prefix |
 | `external_accounts.py` | External settings, export/cache loading, and reported balance attachment |
