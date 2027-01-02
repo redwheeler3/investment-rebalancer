@@ -1,4 +1,4 @@
-"""Local closed-year dashboard. Run dev.ps1, or dev.ps1 -Demo with sample data."""
+"""Local snapshot dashboard. Run dev.ps1, or dev.ps1 -Demo with sample data."""
 
 import argparse
 import csv
@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.dashboard.database import open_database
+from src.dashboard.demo_marks import seed_marks
 from src.dashboard.local_login import LocalLogin
 from src.dashboard.reports import TYPE_LABELS, Reports, seed_demo
 from src.dashboard.snapshot import read_snapshot
@@ -34,7 +35,7 @@ def percent(rate, precision=2):
 
 
 def compact(value):
-    return format(value.normalize(), "f")
+    return format(value.normalize(), ",f")
 
 
 templates.env.filters.update(money=money, percent=percent, compact=compact)
@@ -44,16 +45,37 @@ def csv_report(page, context):
     out = StringIO()
     writer = csv.writer(out)
     if page == "overview":
-        writer.writerow(["Through", "Account", "Number", "Value CAD"])
+        current = context.get("current")
+        through = current.day if current else f"{context['through']}-12-31"
+        writer.writerow(
+            [
+                "Through",
+                "Account",
+                "Number",
+                "Value CAD",
+                "Cash CAD",
+                "Cash USD",
+                "Positions",
+                "Last savings transaction",
+            ]
+        )
         for item in context["accounts"]:
+            balance = current.balances[item.key] if current else None
             writer.writerow(
                 [
-                    f"{context['through']}-12-31",
+                    through,
                     csv_label(item.name),
                     csv_label(item.number),
-                    item.value,
+                    balance.value if balance else item.value,
+                    balance.cad if balance and not balance.statement else "",
+                    balance.usd if balance and not balance.statement else "",
+                    csv_label(", ".join(balance.symbols)) if balance else "",
+                    balance.statement if balance else "",
                 ]
             )
+        if current:
+            for label, amount in current.adjustments:
+                writer.writerow([through, label, "", amount, "", "", "", ""])
     elif page == "performance":
         name = context["selected"].name if context["selected"] else "Household"
         writer.writerow(
@@ -154,6 +176,7 @@ def create_app(*, demo: bool = False) -> FastAPI:
     try:
         if demo:
             marks, benchmarks = seed_demo(engine)
+            seed_marks(engine)
         reports = Reports.load(engine)
         if demo:
             reports.marks, reports.benchmarks = marks, benchmarks
@@ -246,8 +269,8 @@ def create_app(*, demo: bool = False) -> FastAPI:
             if period not in data["annual"]:
                 data["year"] = reports.through
             reports.performance_view(data, method)
-        elif page == "overview" and not account:
-            data["policies"] = reports.policies()
+        elif page == "overview":
+            reports.overview(data)
         if download:
             return csv_report(page, data)
         return templates.TemplateResponse(

@@ -26,6 +26,41 @@ button:disabled{cursor:default;background:#f5f7f7;color:#68797d}
 .growth-layout aside .card{padding:17px}
 .growth-layout aside article>*+*{margin-top:12px}
 .growth-layout aside p{font-size:13px}
+.growth-layout aside .mix{padding-bottom:7px;border-bottom:1px solid var(--line);font-size:14px}
+.growth-layout .mix span{color:var(--ink)}
+.growth-layout .badge{background:var(--mint);color:var(--teal)}
+.growth-layout aside .button{width:100%}
+.growth-layout aside .row a{font-size:13px}
+.growth-layout .highs b{font-size:16px}
+.growth .bottom{gap:10px 15px}
+.stats small{display:block}
+.holdings th:has(button){padding-block:0}
+.holdings th button{padding:0;border:none;background:none;color:var(--muted);font-size:13px}
+.holdings th button:after{content:'↕';padding-left:5px}
+.holdings th[aria-sort=ascending] button:after{content:'↑'}
+.holdings th[aria-sort=descending] button:after{content:'↓'}
+.holdings th button:hover{color:var(--teal)}
+.holdings td:first-child{font-weight:600}
+.holdings tbody tr:hover td{background:#f5f9f8}
+@media(max-width:740px){
+ .directory .adjustment td:empty{display:none}
+ .positions .scroll{overflow:visible}
+ .holdings,.holdings :is(thead,tbody,tfoot){display:block}
+ .holdings thead tr{display:flex;flex-wrap:wrap;gap:0 10px}
+ .holdings thead th{padding:0;border:none;white-space:normal}
+ .holdings :is(th,td):nth-child(2){display:none}
+ .holdings :is(tbody,tfoot) tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;border-top:1px solid var(--line);padding:10px 0}
+ .holdings tr td{padding:0;white-space:normal;overflow-wrap:anywhere;border:0;font-size:13px}
+ .holdings td:nth-child(3){grid-area:2/1;text-align:left}
+ .holdings td:nth-child(3):before{content:'Units · ';color:var(--muted)}
+ .holdings td:nth-child(4){grid-area:2/2}
+ .holdings td:nth-child(5){grid-area:1/2;font-weight:600}
+ .holdings td:nth-child(6){grid-area:3/1/4/3}
+ .holdings td:nth-child(6):before{content:'Day P&L · ';color:var(--muted)}
+ .holdings tbody+tbody td:is(:nth-child(3),:nth-child(6)),.holdings tfoot td:empty{display:none}
+ .holdings tbody+tbody td.missing{display:none}
+ .holdings tfoot td:nth-child(4){grid-area:2/1/3/3;text-align:left}
+}
 .growth{container-type:inline-size}
 .status{display:flex;align-items:center;gap:9px}
 .status b{font-size:24px}
@@ -190,7 +225,7 @@ details p,summary{font-size:13px}
  .filters,.filters select{width:100%;min-width:0}
  .stats{gap:8px}
  .card,.stats .card{padding:12px}
- .scroll td:first-child,.scroll th:first-child{position:sticky;left:0;background:white}
+ .scroll :where(table:not(.holdings)) :is(td,th):first-child{position:sticky;left:0;background:white}
  .scroll .selected td:first-child{background:var(--mint)}
  .directory td,.flows td,th{padding-inline:5px;font-size:13px}
 }

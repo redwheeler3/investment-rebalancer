@@ -1,0 +1,40 @@
+<article class="card positions">
+ <div class="row">
+  <h2>Portfolio holdings</h2>
+  {% if current %}<small>{{ current.day }} · CAD values</small>
+  {% else %}<span class="planned">Coming soon</span>{% endif %}
+ </div>
+ <div class="scroll">
+  <table class="holdings">
+   <thead><tr>
+    {% for label in ['Symbol','Intraday','Shares / units','Price','Value (CAD)','Day P&L (CAD)'] %}
+    <th scope="col">{% if holdings and label!='Intraday' %}<button type="button">{{ label }}</button>{% else %}{{ label }}{% endif %}</th>
+    {% endfor %}
+   </tr></thead>
+   <tbody>
+   {% for item,profit in holdings %}
+    <tr>
+     <td>{{ item.symbol }}</td><td class="missing">—</td>
+     <td data-sort="{{ item.quantity }}">{{ item.quantity|compact }}</td>
+     <td data-sort="{{ item.price if item.price is not none else '' }}">{{ item.price|money(item.currency,price=true) if item.price is not none else '—' }}</td>
+     <td data-sort="{{ item.value }}">{{ item.value|money }}</td>
+     <td data-sort="{{ profit if profit is not none else '' }}">{{ change(profit,item.rate) }}</td>
+    </tr>
+   {% endfor %}
+   </tbody>
+   {% if current %}
+   <tbody>
+    {% for name,amount,usd in extras %}
+    <tr><td>{{ name }}</td><td>—</td><td>—</td><td {% if usd is none %}class="missing"{% endif %}>{{ usd|money('USD') if usd is not none else '—' }}</td><td>{{ amount|money }}</td><td>—</td></tr>
+    {% endfor %}
+   </tbody>
+   <tfoot><tr>
+    <td>Total</td><td></td><td></td><td>USD/CAD {{ current.fx|round(5) }}</td>
+    <td>{{ value|money }}</td><td>{{ change(day_change,day_rate) }}</td>
+   </tr></tfoot>
+   {% endif %}
+  </table>
+ </div>
+ {% if not current %}<p class="note">Holdings need a matching account valuation.</p>
+ {% elif holdings %}<small class="note">Day change uses positions with previous closes. Intraday charts are pending.</small>{% endif %}
+</article>

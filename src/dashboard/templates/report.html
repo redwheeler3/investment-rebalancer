@@ -88,18 +88,26 @@
  <p class="subtitle">Household administration · Read-only snapshot</p>
  {% elif page=='overview' %}
  <details class="freshness">
-  <summary>Dec 31, {{ through }} · Historical snapshot · Data sources</summary>
-  <p>Values and cash flows come from verified closed years. Current balances, quotes and live broker activity are coming soon.</p>
+  <summary>{{ current.observed.strftime('%b %d, %Y · %I:%M %p PT') if current else 'Dec 31, ' ~ through }} · {{ 'Saved snapshot' if current else 'Historical snapshot' }} · Data sources</summary>
+  <p>Verified year-end values through {{ through }}. {% if current %}Overview uses saved holdings and cash. Current-year results are provisional while broker postings settle. Performance and Transactions show verified closed years.{% else %}Current balances, quotes and live broker activity are coming soon.{% endif %}</p>
  </details>
  {% else %}
  <p class="subtitle">{{ 'Historical activity' if page=='transactions' else 'Returns' }} through December 31, {{ through }}{% if page!='transactions' or kind=='flows' %} · CAD{% endif %}</p>
  {% endif %}
  {% if page=='overview' %}
-{% set latest=annual[through] %}
+{% macro change(amount,rate) -%}
+ {% if amount is not none %}<span class="{{ 'negative' if amount<0 else 'positive' }}">{{ '+' if amount>0 else '' }}{{ amount|money }}{% if rate is not none %} ({{ rate|percent }}){% endif %}</span>{% else %}—{% endif %}
+{%- endmacro %}
  <div class="stats">
-  <div class="card">{{ 'Account' if selected else 'Portfolio' }} value<b>{{ latest.closing|money }}</b><small>Dec 31, {{ through }} close</small></div>
-  <div class="card">YTD investment gain<b class="missing">—</b><small class="planned">Coming soon</small></div>
-  <div class="card">Annualized since {{ inception }}<b>{{ lifetime.rate|percent if lifetime else '—' }}</b><small>Money-weighted</small></div>
+  <div class="card">{{ 'Account' if selected else 'Portfolio' }} value<b>{{ (value if current else annual[through].closing)|money }}</b>
+   {% if current and day_change is not none %}<small>{{ change(day_change,day_rate) }} · {{ quote_dates[0] if quote_dates|length==1 else 'Day change' }}</small>
+   {% elif current and account and current.balances[account].statement %}<small>Last activity · {{ current.balances[account].statement }}</small>
+   {% elif current %}<small>{{ current.day }} · Day change unavailable</small>
+   {% else %}<small>Dec 31, {{ through }} close</small>{% endif %}</div>
+  <div class="card">YTD investment gain
+   {% if ytd %}<b class="{{ 'negative' if ytd.gain<0 else 'positive' }}">{{ ytd.gain|money }}</b><small>{{ ytd.rate|percent }} return · Provisional</small>
+   {% else %}<b class="missing">—</b><small>{{ 'Pending cash-flow reconciliation' if current else 'Awaiting current-year values' }}</small>{% endif %}</div>
+  <div class="card">Annualized since {{ inception }}<b>{{ lifetime.rate|percent if lifetime else '—' }}</b><small>Money-weighted{% if current and not ytd %} · Dec 31, {{ through }}{% endif %}</small></div>
  </div>
  <div class="growth-layout">
  <article class="card growth">
@@ -107,11 +115,8 @@
    <h2>{{ 'Account' if selected else 'Portfolio' }} growth</h2>
    {% if lifetime %}
    <div class="ranges" role="group" aria-label="Chart period">
-    {% for period in ('1M','3M','YTD') %}
-    <button disabled title="Coming soon with daily valuations">{{ period }}</button>
-    {% endfor %}
-    {% for n in (1,3,5,10) %}
-    <button data-length="{{ n }}" {% if chart|length<=n %}disabled title="Insufficient history"{% endif %}>{{ n }}Y</button>
+    {% for period in ('1M','3M','YTD','1','3','5','10') %}
+    <button data-length="{{ period }}" {% if period in ranges %}data-start="{{ ranges[period] }}"{% else %}disabled title="Opening or closing value unavailable"{% endif %}>{{ period }}{{ 'Y' if period.isdigit() else '' }}</button>
     {% endfor %}
     <button data-length="0" aria-pressed="true">Lifetime</button>
     <button data-length="custom" {% if chart|length<2 %}disabled{% endif %}>Custom</button>
@@ -123,15 +128,18 @@
    {% for label in ('From','Through') %}
    <label>{{ label }} <select>
     {% for point in chart %}
-    <option value="{{ loop.index0 }}" {% if (label=='From' and loop.first) or (label=='Through' and loop.last) %}selected{% endif %}>Dec 31, {{ point.year }}</option>
+    <option value="{{ loop.index0 }}" {% if (label=='From' and loop.first) or (label=='Through' and loop.last) %}selected{% endif %}>{{ point.date }}</option>
     {% endfor %}
    </select></label>
    {% endfor %}
   </div>
+  {% if current and not ytd %}<small class="note">Growth ends at the verified December {{ through }} close until current cash flows reconcile.</small>{% endif %}
   <div class="row plot-info"><div class="legend"><span>{{ 'Account' if selected else 'Portfolio' }} value</span><span id="series">Net contributions</span></div><small id="chart-dates">Year-end values</small></div>
-  <div id="growth" role="slider" tabindex="0" aria-label="Inspect year-end values" aria-valuemin="0" aria-valuemax="{{ chart|length - 1 }}" aria-valuenow="{{ chart|length - 1 }}" data-series="{{ chart|tojson|forceescape }}"></div>
+  <div id="growth" role="slider" tabindex="0" aria-label="Inspect portfolio values" aria-valuemin="0" aria-valuemax="{{ chart|length - 1 }}" aria-valuenow="{{ chart|length - 1 }}" data-series="{{ chart|tojson|forceescape }}"></div>
   <output id="reading" for="growth"></output>
   <div class="row bottom">
+   <span id="period-low" hidden>Low<strong></strong></span>
+   <span id="period-high" hidden>High<strong></strong></span>
    <span>Net contributions<strong id="net-total">{{ lifetime.contributions|money }}</strong></span>
    <span><span id="gain-label">Lifetime gain</span><strong id="gain-total">{{ lifetime.gain|money }}</strong></span>
   </div>
@@ -143,7 +151,11 @@
   <article class="card">
    {% if selected %}
     <h2>Account mix</h2>
-    <p class="planned">Positions and cash · Coming soon</p>
+    {% if current %}
+    {% for label,amount in mix %}
+    <div class="row mix"><span>{{ label }}</span><b>{{ ((amount/value*100)|round(1)) ~ '%' if value else '—' }}</b></div>
+    {% endfor %}
+    {% else %}<p class="planned">Positions and cash · Coming soon</p>{% endif %}
     <div class="row">
      <a href="/performance?account={{ account }}">Performance →</a>
      <a href="/transactions?account={{ account }}">Transactions →</a>
@@ -151,27 +163,22 @@
     <a class="button" href="/overview#report-title">All accounts</a>
    {% else %}
     <h2>Allocation accuracy</h2>
-    <div class="status"><b class="missing">—</b><span class="planned">Coming soon</span></div>
-    <p>Current holdings and portfolio rules will determine whether to rebalance.</p>
+    {% if current and current.accuracy is not none %}
+    <div class="status"><b>{{ '%.1f'|format(current.accuracy*100) }}%</b><span class="badge">At capture</span></div>
+    <p>Holdings and cash compared with the planner’s target weights.</p>
+    {% else %}<p class="missing">Score unavailable for this snapshot.</p>{% endif %}
     <button disabled>Review plan →</button>
    {% endif %}
   </article>
   <article class="card highs">
-   <div><small>All-time high</small><b class="missing">—</b></div>
-   <div><small>Drawdown</small><b class="missing">—</b></div>
-   <small class="planned">Daily valuations · Coming soon</small>
+   {% if current %}
+   <div><small>Recorded high · {{ peak_day }}</small><b>{{ peak|money }}</b></div>
+   <div><small>Drawdown</small><b>{{ change(drawdown,drawdown/peak if peak else none) }}</b></div>
+   {% else %}<small class="planned">Daily valuations · Coming soon</small>{% endif %}
   </article>
  </aside>
  </div>
- <article class="card">
-  <div class="row"><h2>Portfolio holdings</h2><span class="planned">Coming soon</span></div>
-  <div class="scroll">
-   <table class="holdings">
-    <thead><tr><th>Symbol</th><th>Intraday</th><th>Shares / units</th><th>Price</th><th>Value (CAD)</th><th>Day P&amp;L (CAD)</th></tr></thead>
-   </table>
-  </div>
-  <p class="note">Year-end balances are available. Individual holdings and daily price changes need a matching positions snapshot.</p>
- </article>
+ {% include 'holdings.html' %}
  <article class="card accounts">
   <div class="row"><h2>Household accounts</h2><a class="button" href="/overview?download=true">Export CSV</a></div>
   <div class="scroll">
@@ -184,19 +191,28 @@
       <td>{{ a.owner_label or '—' }}</td>
       <td><a href="/overview?account={{ a.key }}#report-title" aria-label="{{ a.name }} {{ a.number }}" {% if account==a.key %}aria-current="true"{% endif %}>
        {% if a.owner_label %}<span class="mobile-owner">{{ a.owner_label }} ·&nbsp;</span>{% endif %}{{ a.account_label }}</a></td>
-      <td>{{ a.number }}</td><td>{{ a.value|money }}</td>
+      {% set balance=current.balances[a.key] if current else none %}
+      <td>{{ a.number }}</td><td>{{ (balance.value if balance else a.value)|money }}</td>
+      {% if balance %}
+      <td>{{ balance.cad|money if not balance.statement else '—' }}</td><td>{{ balance.usd|money('USD') if not balance.statement else '—' }}</td>
+      <td>{% if balance.statement %}Last activity · {{ balance.statement }}{% elif balance.symbols %}{{ balance.symbols|length }} · {{ balance.symbols|join(', ') }}{% else %}0{% endif %}</td>
+      {% else %}
       <td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+      {% endif %}
      </tr>
     {% endfor %}
+    {% if current %}
+    {% for name,amount in current.adjustments %}<tr class="adjustment"><td></td><td>{{ name }}</td><td></td><td>{{ amount|money }}</td><td></td><td></td><td></td></tr>{% endfor %}
+    {% endif %}
     </tbody>
     <tfoot><tr {% if not account %}class="selected"{% endif %}>
      <td><a href="/overview#report-title">Household total</a></td><td></td><td></td><td>{{ total|money }}</td>
-     <td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+     <td>{{ cash_cad|money if current else '—' }}</td><td>{{ cash_usd|money('USD') if current else '—' }}</td><td></td>
     </tr></tfoot>
    </table>
   </div>
   <small class="note">Select an account to see its growth and returns. Select Household total to see all accounts.</small>
-  <small class="note">Dashes mark unavailable details. Cash and positions are coming soon.</small>
+  {% if current %}<small class="note">Cash totals cover brokerage accounts only. Values as of {{ current.day }}.</small>{% else %}<small class="note">Cash and positions need a matching valuation.</small>{% endif %}
  </article>
  {% for policy in policies %}
  {% set result=policy.result %}

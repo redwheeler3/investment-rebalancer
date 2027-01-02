@@ -24,7 +24,9 @@ def test_demo_cannot_switch_to_private_data():
         assert "Life insurance" not in response.text
         household = client.get("/overview").text
         assert "Life insurance" in household and "$39,850.00" in household
-        assert "$351,500.00" in household
+        assert "$356,531.00" in household and "$3,531.00" in household
+        assert "+$687.00" in household and "95.8%" in household
+        assert "US$40.44" in response.text and "Account mix" in response.text
         assert "Household total" in response.text and "Alex · TFSA" in response.text
         assert client.get("/overview?account=99").status_code == 404
         assert client.get("/auth/google").status_code == 404
@@ -40,7 +42,10 @@ def test_demo_cannot_switch_to_private_data():
         assert "1 entry · Net contributions" in activity
         assert client.get("/transactions?year=1990&download=true").status_code == 404
         household_csv = client.get("/overview?account=3&download=true").text
-        assert len(list(csv.DictReader(household_csv.splitlines()))) == 4
+        directory = list(csv.DictReader(household_csv.splitlines()))
+        assert len(directory) == 4
+        assert directory[2]["Cash USD"] == "200" and directory[2]["Positions"] == "NTH"
+        assert directory[3]["Last savings transaction"] == "2026-12-31"
         assert web.csv_label(" =1+1").startswith("'")
 
 

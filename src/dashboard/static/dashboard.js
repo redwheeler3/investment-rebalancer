@@ -148,9 +148,35 @@ if (document.body.dataset.mode === 'local') {
   });
 }
 
+const holdings=document.querySelector('.holdings');
+if(holdings){
+  const body=holdings.tBodies[0];
+  for(const button of holdings.querySelectorAll('th button')){
+    button.onclick=()=>{
+      const heading=button.closest('th'), column=heading.cellIndex;
+      const previous=heading.getAttribute('aria-sort');
+      const direction=previous ? (previous==='ascending'?-1:1) : (column?-1:1);
+      for(const th of holdings.querySelectorAll('th'))th.removeAttribute('aria-sort');
+      heading.setAttribute('aria-sort',direction===1?'ascending':'descending');
+      const rows=Array.from(body.rows).sort((a,b)=>{
+        const left=a.cells[column],right=b.cells[column];
+        if(!column)return direction*left.textContent.localeCompare(right.textContent);
+        if(!left.dataset.sort||!right.dataset.sort)return Number(!left.dataset.sort)-Number(!right.dataset.sort);
+        return direction*(left.dataset.sort-right.dataset.sort);
+      });
+      body.append(...rows);
+    };
+  }
+}
+
 const chart = document.getElementById('growth');
 if (chart) {
   const historyPoints = JSON.parse(chart.dataset.series);
+  const latest=historyPoints.at(-1);
+  const fullDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  const shortDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  let ytd=false;
+  const dateText=p=>ytd&&p===data[0]?'Jan 1, '+latest.year+' opening':fullDate.format(Date.parse(p.date));
   let data=historyPoints, last=data.length-1, lifetime=true;
   const money=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'});
   const label=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',notation:'compact',maximumFractionDigits:2});
@@ -165,23 +191,37 @@ if (chart) {
     for(const button of ranges.children)button.setAttribute('aria-pressed',button.dataset.length===range);
     for(const option of from.options)option.disabled=+option.value>=+to.value;
     for(const option of to.options)option.disabled=+option.value<=+from.value;
-    const points=range==='custom'?historyPoints.slice(+from.value,+to.value+1):historyPoints.slice(-(+range+1));
+    ytd=range==='YTD';
+    const start=ranges.querySelector('[aria-pressed=true]').dataset.start;
+    let points;
+    if(lifetime)points=historyPoints.filter(p=>p.annual||p===latest);
+    else if(range==='custom')points=historyPoints.slice(+from.value,+to.value+1);
+    else {
+      const closed=/^\d+$/.test(range)&&start.endsWith('-12-31')&&!latest.annual;
+      points=historyPoints.filter(p=>p.date>=start&&(!closed||p.year<latest.year));
+    }
     const opening=points[0], offset=+opening.value-opening.net;
-    data=lifetime?historyPoints:points.map(p=>({
+    data=lifetime?points:points.map(p=>({
       ...p, net:+p.net+offset, steps:p.steps.map(([day,net])=>[day,+net+offset])
     }));
     last=selected=data.length-1;
     chart.setAttribute('aria-valuemax',last);
-    document.getElementById('series').textContent=lifetime?'Net contributions':'Opening balance + deposits − withdrawals';
-    document.getElementById('chart-dates').textContent=lifetime?'Year-end values':opening.year+' – '+data[last].year+' · Year-end values';
+    document.getElementById('series').textContent=lifetime?'Net contributions':(ytd?'Jan 1 balance':'Opening balance')+' + deposits − withdrawals';
+    document.getElementById('chart-dates').textContent=lifetime?(latest.annual?'Year-end values':'Year-end values + YTD'):dateText(data[0])+' – '+dateText(data[last]);
+    for(const id of ['period-low','period-high']){
+      const box=document.getElementById(id);
+      box.hidden=!ytd;
+      if(ytd)box.querySelector('strong').textContent=money.format(id==='period-low'
+        ?Math.min(...data.map(p=>+p.value)):Math.max(+data[0].value,...data.slice(1).map(p=>+p.high)));
+    }
     const net=data[last].net-(lifetime?0:data[0].net);
     document.getElementById('net-total').textContent=money.format(net);
-    document.getElementById('gain-label').textContent=lifetime?'Lifetime gain':'Period gain';
+    document.getElementById('gain-label').textContent=lifetime?'Lifetime gain':ytd?'YTD gain':'Period gain';
     document.getElementById('gain-total').textContent=money.format(data[last].value-data[last].net);
     draw();
     // Only the chart preference survives navigation. No account or valuation data.
     try {
-      sessionStorage.setItem(rangeKey,JSON.stringify([range,data[0].year,data[last].year]));
+      sessionStorage.setItem(rangeKey,JSON.stringify([range,data[0].date,data[last].date]));
     } catch {}
   }
   ranges.onclick=e=>{ if(e.target.dataset.length)setRange(e.target.dataset.length); };
@@ -198,13 +238,12 @@ if (chart) {
       svg.append(node);
       return node;
     };
-    // Only the cash-flow line has known observations between annual balances.
-    const steps=data.flatMap((p,i)=>i&&!lifetime?p.steps.map(([day,net])=>{
-      const prior=Date.UTC(p.year-1,11,31);
-      const fraction=(Date.parse(day)-prior)/(Date.UTC(p.year,11,31)-prior);
-      return [i-1+fraction,net];
-    }):[]);
+    // Lifetime shows annual checkpoints. Bounded windows place observations and flows on their dates.
+    const days=data.map(p=>Date.parse(p.date));
+    const position=stamp=>(stamp-days[0])/(days[last]-days[0]||1);
+    const steps=lifetime?[]:data.slice(1).flatMap(p=>p.steps.map(([day,net])=>[position(Date.parse(day)),net]));
     const values=[...data.flatMap(p=>[+p.value,+p.net]),...steps.map(s=>s[1])];
+    if(ytd)values.push(...data.slice(1).map(p=>+p.high));
     const min=Math.min(...values),max=Math.max(...values);
     const raw=Math.max((max-min)/4,0.01);
     const unit=10**Math.floor(Math.log10(raw));
@@ -215,7 +254,7 @@ if (chart) {
     const labels=ticks.map(v=>label.format(v));
     const axis=new Set(labels).size===labels.length?labels:ticks.map(v=>money.format(v));
     const left=Math.max(...axis.map(t=>t.length))*8+10,span=width-left-22;
-    const x=i=>left+span*(last?i/last:0.5);
+    const x=i=>left+span*(last?(lifetime?i/last:position(days[i])):0.5);
     const y=v=>height-32-(height-52)*(v-bottom)/(top-bottom);
     ticks.forEach((v,i)=>{
       add('line',{x1:left,x2:width-6,y1:y(v),y2:y(v),stroke:'#dbe3e2'});
@@ -226,20 +265,27 @@ if (chart) {
       if(key==='net'&&!lifetime){
         let prior=data[0].net;
         path.push([x(0),y(prior)]);
-        for(const [i,net] of steps){
-          path.push([x(i),y(prior)],[x(i),y(net)]);
+        for(const [fraction,net] of steps){
+          const at=left+span*fraction;
+          path.push([at,y(prior)],[at,y(net)]);
           prior=net;
         }
         path.push([x(last),y(prior)]);
       }else data.forEach((p,i)=>path.push([x(i),y(p[key])]));
       add('polyline',{points:path.join(' '),fill:'none',stroke:color,
         'stroke-width':key==='value'?3:2,'stroke-dasharray':key==='net'?'6 5':'none'});
-      data.forEach((p,i)=>add('circle',{cx:x(i),cy:y(p[key]),r:3,fill:color}));
+      if(last<40)data.forEach((p,i)=>add('circle',{cx:x(i),cy:y(p[key]),r:3,fill:color}));
     }
-    const stride=Math.max(1,Math.ceil(48*last/span));
+    const long=days[last]-days[0]>366*86400000;
+    let previous=-Infinity;
     data.forEach((p,i)=>{
-      if(i===last||(i%stride===0 && x(last)-x(i)>=44))
-        add('text',{x:x(i),y:height-8,'text-anchor':'middle'},p.year);
+      if(long&&!lifetime&&i&&i!==last&&!p.annual)return;
+      if(long&&!lifetime&&i&&i!==last&&p.year===data[0].year)return;
+      if(i!==last&&(x(i)-previous<59||x(last)-x(i)<59))return;
+      const label=lifetime?(p.annual?p.year:'YTD'):ytd&&i===0?'Open':
+        long?String(p.year):shortDate.format(days[i]);
+      add('text',{x:x(i),y:height-8,'text-anchor':i===last?'end':'middle'},label);
+      previous=x(i);
     });
     const cursor=add('line',{y1:8,y2:height-32,stroke:'#526970','stroke-dasharray':'3 4'});
     const dot=add('circle',{r:5,fill:'#006d61',stroke:'white','stroke-width':2});
@@ -250,12 +296,17 @@ if (chart) {
       cursor.setAttribute('x2',x(selected));
       dot.setAttribute('cx',x(selected));
       dot.setAttribute('cy',y(point.value));
-      const read='Dec 31, '+point.year+' · '+money.format(point.value)+' value · '+money.format(point.net)+(lifetime?' contributed':' opening plus net flows');
+      const read=dateText(point)+' · '+money.format(point.value)+' value · '+money.format(point.net)+(lifetime?' contributed':' opening plus net flows');
       document.getElementById('reading').textContent=read;
       chart.setAttribute('aria-valuenow',selected);
       chart.setAttribute('aria-valuetext',read);
     }
-    chart.onpointerdown=chart.onpointermove=e=>inspect(Math.round(last*(e.clientX-chart.getBoundingClientRect().left-left)/span));
+    chart.onpointerdown=chart.onpointermove=e=>{
+      const px=e.clientX-chart.getBoundingClientRect().left;
+      let nearest=0;
+      for(let i=1;i<=last;i++)if(Math.abs(x(i)-px)<Math.abs(x(nearest)-px))nearest=i;
+      inspect(nearest);
+    };
     chart.onpointerleave=e=>{if(e.pointerType==='mouse')inspect(last)};
     chart.onkeydown=e=>{
       const target={Home:0,End:last,ArrowLeft:selected-1,ArrowRight:selected+1,ArrowUp:selected+1,ArrowDown:selected-1}[e.key];
@@ -264,18 +315,20 @@ if (chart) {
     chart.replaceChildren(svg);
     inspect(selected);
   }
+  let startRange='0';
   try {
-    const [range,firstYear,lastYear]=JSON.parse(sessionStorage.getItem(rangeKey)||'[]');
+    const [range,firstDate,lastDate]=JSON.parse(sessionStorage.getItem(rangeKey)||'[]');
     const button=Array.from(ranges.children).find(b=>b.dataset.length===range && !b.disabled);
     if(button && range==='custom'){
-      const start=historyPoints.findIndex(p=>p.year===firstYear);
-      const end=historyPoints.findIndex(p=>p.year===lastYear);
+      const start=historyPoints.findIndex(p=>p.date===firstDate);
+      const end=historyPoints.findIndex(p=>p.date===lastDate);
       if(start>=0 && end>start){
         from.value=start;
         to.value=end;
-        setRange(range);
+        startRange=range;
       }
-    }else if(button)setRange(range);
+    }else if(button)startRange=range;
   } catch {}
+  setRange(startRange);
   new ResizeObserver(draw).observe(chart);
 }

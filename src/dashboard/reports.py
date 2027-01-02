@@ -1,6 +1,6 @@
-"""Read closed-year reports using the same calculations as the migration checks."""
+"""Prepare dashboard reports using verified history and the saved portfolio."""
 
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -17,6 +17,7 @@ from src.dashboard.closed_years import (
     load_history,
     seed_history,
 )
+from src.dashboard.current import Current, growth_series
 from src.dashboard.performance import performance, time_weighted_return
 
 ACTIVITY_TYPES = {
@@ -160,6 +161,7 @@ class Reports:
     through: int
     activity: list[dict]
     coverage: dict[int, BrokerCoverage]
+    current: Current | None = None
     marks: dict[date, dict[str, Decimal]] = field(default_factory=dict)
     benchmarks: dict[int, tuple[float, float]] = field(default_factory=dict)
 
@@ -172,24 +174,37 @@ class Reports:
             ).scalar_one()
             rows = db.execute(
                 text("""
-                SELECT a.id,a.label,a.kind,b.number,a.savings_key
+                SELECT a.id,a.label,a.kind,b.number,a.savings_key,a.display_name
                 FROM reporting_account a LEFT JOIN broker_account b ON b.id=a.broker_id
                 WHERE a.kind <> 'insurance' ORDER BY a.id
             """)
             )
+            rows = rows.all()
+            labels = {row.label: row.display_name or row.label for row in rows}
+            named = {
+                labels.get(label, label): record for label, record in history.items()
+            }
+            if len(named) != len(history):
+                raise ValueError("Duplicate account display name.")
             accounts = {
                 key: Account(
                     key,
-                    label,
+                    display or label,
                     number or (savings or "").split(":")[-1],
                     kind,
                     history[label].balances[through][1],
                 )
-                for key, label, kind, number, savings in rows
+                for key, label, kind, number, savings, display in rows
             }
             activity = load_activities(db)
+            coverage = _coverage(db, accounts, activity)
             return cls(
-                history, accounts, through, activity, _coverage(db, accounts, activity)
+                named,
+                accounts,
+                through,
+                activity,
+                coverage,
+                Current.load(db, accounts, through, coverage),
             )
 
     def year_rows(self, account):
@@ -443,28 +458,6 @@ class Reports:
         lifetime = historical_result(
             self.history, label=selected.name if selected else None
         )
-        # Contributions before the first annual close belong on the lifetime line.
-        net = sum(
-            (value for day, _, _, value in entries if day.year < min(rows)), Decimal(0)
-        )
-        daily = defaultdict(Decimal)
-        for day, _, _, amount in entries:
-            daily[day] += amount
-        chart = []
-        for year, result in rows.items():
-            steps = []
-            for day, amount in daily.items():
-                if day.year == year and amount:
-                    net += amount
-                    steps.append((day.isoformat(), str(net)))
-            chart.append(
-                {
-                    "year": year,
-                    "value": str(result.closing),
-                    "net": str(net),
-                    "steps": steps,
-                }
-            )
         return {
             "accounts": self.accounts.values(),
             "account": account,
@@ -475,9 +468,16 @@ class Reports:
             "inception": entries[0][0].year if entries else min(rows),
             "annual": rows,
             "lifetime": lifetime,
-            "chart": chart,
             "total": sum((item.value for item in self.accounts.values()), Decimal(0)),
         }
+
+    def overview(self, data):
+        entries = self.entries(data["account"])
+        if self.current:
+            self.current.overview(data, entries)
+        growth_series(data, entries)
+        if not data["account"]:
+            data["policies"] = self.policies()
 
 
 def seed_demo(engine):

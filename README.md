@@ -707,9 +707,12 @@ with your virtual environment and run `python -m pytest tests`.
 The demo seeds a fresh in-memory database with fictional records. It cannot
 load a private snapshot. Stop the server with Ctrl+C before switching modes.
 
-This read-only release covers closed years. Inspect year-end values and
-net contributions, select a household account, switch between XIRR and TWR,
-and open an annual bar to **See flows**. The Performance CSV uses the selected
+Overview shows the latest saved positions, cash, day changes and portfolio
+value. Inspect the chart, switch to YTD or select an account. Daily ranges
+depend on recorded values for that scope. A current-year comparison is
+provisional and can be unavailable while cash flows need reconciliation.
+Performance and Transactions cover verified closed years. Switch between
+XIRR and TWR, and select an annual bar to **See flows**. The Performance CSV uses the selected
 method and account. Transactions opens with **All activity**, combining verified
 Tracker flows with other Questrade records. Open **All activity** to choose
 one or more activity types, then apply them together. For example, combine
@@ -721,8 +724,8 @@ currency until verified historical CAD rates are available.
 **Settings → System health** shows broker export dates and counts separately
 from recorded collection attempts and gaps. Transactions flags only gaps
 within the selected account and period.
-Household accounts always exports all closing balances. The demo includes
-fictional benchmarks. See the [differences from the mockup](docs/dashboard-spec.md#differences-between-the-closed-year-build-and-the-mockup)
+Household accounts always exports the full household at the displayed valuation date. The demo includes
+fictional benchmarks. See the [differences from the mockup](docs/dashboard-spec.md#differences-between-the-snapshot-build-and-the-mockup)
 for the limits of the private snapshot and features still in development.
 
 **Private local view (Windows).** Create a Google OAuth web client for
@@ -740,7 +743,7 @@ server binds to loopback and requires the verified snapshot.
 
 Keep these two files in `%LOCALAPPDATA%\investment-rebalancer`, outside Git.
 
-- `performance.sqlite.dpapi` is the verified closed-year database protected
+- `performance.sqlite.dpapi` contains the verified history and saved valuations protected
   for the current Windows user. The private converter produces it after
   checking the approved source and replaying the conversion. It opens in
   memory. The dashboard never reads broker tokens or runs scheduled jobs.

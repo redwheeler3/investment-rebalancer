@@ -345,6 +345,25 @@ button:disabled{opacity:.45;cursor:default}
 #accounts .inlineLink[aria-pressed=true],#accounts tfoot button{font-weight:650}
 #accounts tfoot button{white-space:normal;text-align:left}
 @media(max-width:740px){
+ #holdings .scroll{overflow:visible}
+ #holdings table,#holdings :is(thead,tbody,tfoot){display:block}
+ #holdings thead tr{display:flex;flex-wrap:wrap;gap:0 10px}
+ #holdings thead th{padding:0;position:static;border:0}
+ #holdings th:nth-child(2){display:none}
+ #holdings :is(tbody,tfoot) tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;border-top:1px solid var(--line);padding:10px 0}
+ #holdings tr :is(th,td){padding:0;white-space:normal;overflow-wrap:anywhere;position:static;box-shadow:none;border:0;font-size:var(--caption)}
+ #holdings td:nth-child(2){grid-area:3/1}
+ #holdings td:nth-child(2):not(:has(svg)){display:none}
+ #holdings td:nth-child(3){grid-area:2/1;text-align:left}
+ #holdings td:nth-child(3):before{content:'Units · ';color:var(--muted)}
+ #holdings td:nth-child(4){grid-area:2/2}
+ #holdings td:nth-child(5){grid-area:1/2;font-weight:600}
+ #holdings td:nth-child(6){grid-area:3/2}
+ #holdings td:nth-child(6):before{content:'Day P&L · ';color:var(--muted)}
+ #holdings tr.extra td:is(:nth-child(3),:nth-child(6)),#holdings tr.extra:not(.usd) td:nth-child(4),#holdings tfoot td:empty{display:none}
+ #holdings tfoot td:nth-child(4){grid-area:2/1/3/3;text-align:left}
+ #holdings tfoot td:nth-child(6){grid-area:3/1/4/3}
+ #holdings .mini{margin:0}
  #accounts .scroll{margin:0}
  #accounts :is(table,thead,tbody,tfoot){display:block}
  #accounts tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:8px;border-bottom:1px solid var(--line)}
@@ -1531,6 +1550,10 @@ function renderPositions(a){
    ['Symbol','Intraday','Shares / units','Price','Value (CAD)','Day P&L (CAD)'],holdingRows,
    ['Total','','', 'USD/CAD 1.4000',money(a?a.value:householdValue()),dayText])+
    (a===savings?'':'<small class="sub">Day change uses positions with a previous close. Cash, savings and transfer amounts are excluded.</small>'),tag(a===savings?el('bankStamp').textContent:'Jan 15 · 2:00 pm PT'));
+ for(const row of [...el('holdings').querySelectorAll('tbody tr')].slice(sortRows.length)){
+   row.classList.add('extra');
+   if(row.cells[3].textContent!=='—')row.classList.add('usd');
+ }
  sortHoldings('holdings',sortRows,['name',null,'qty','price','value','profit']);
  if(a){
    const mix=holdings.map(([name,qty])=>[name,cadValue(name,qty)]);

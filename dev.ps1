@@ -1,4 +1,4 @@
-<# Start the historical dashboard locally. Demo mode uses synthetic records only. #>
+<# Start the local snapshot dashboard or enroll its Google identity. #>
 param([switch]$Demo, [string]$SetupGoogle)
 $ErrorActionPreference = 'Stop'
 $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
