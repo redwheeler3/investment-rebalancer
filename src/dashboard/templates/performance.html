@@ -39,7 +39,9 @@
  {% for y,row in annual.items() %}
   <a href="/performance?account={{ account }}&amp;year={{ y }}&amp;method={{ method }}#year-summary"
      data-year="{{ y }}" {% if year==y %}aria-current="true"{% endif %}>
-   <span class="{{ 'negative' if row.rate and row.rate<0 else 'positive' }}">{{ row.rate|percent(1) }}</span>
+   <span class="{{ 'negative' if row.rate and row.rate<0 else 'positive' }}">
+    <span class="full-rate">{{ row.rate|percent }}</span><span class="short-rate">{{ row.rate|percent(1) }}</span>
+   </span>
    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <line x1="0" x2="100" y1="{{ zero }}" y2="{{ zero }}" stroke="currentColor"/>
     {% for rate in series[y] %}

@@ -34,6 +34,8 @@ def test_demo_cannot_switch_to_private_data():
             )
         )
         assert len(rows) == 1 and rows[0]["Amount CAD"] == "-900"
+        activity = client.get("/transactions?account=3&year=2026").text
+        assert "1 entry · Net contributions" in activity
         assert client.get("/transactions?year=1990&download=true").status_code == 404
         household_csv = client.get("/overview?account=3&download=true").text
         assert len(list(csv.DictReader(household_csv.splitlines()))) == 4

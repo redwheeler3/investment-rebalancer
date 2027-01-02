@@ -170,6 +170,8 @@ article,.report .title{scroll-margin-top:12px}
 @media(max-width:820px){.report .scroll{margin:0 -8px}.report td:first-child,.report th:first-child{position:sticky;left:0;background:white;z-index:1;box-shadow:1px 0 var(--line)}.report td,.report th{padding:9px 8px;font-size:var(--caption)}}
 @media(max-width:530px){.report .meterCol{display:none}.report td:first-child{max-width:115px;white-space:normal}}
 .returns{display:flex;gap:5px;align-items:stretch;margin-top:12px}
+.short-rate{display:none}
+@media(max-width:650px){.full-rate{display:none}.short-rate{display:inline}}
 .returns button{flex:1;padding:6px 0;font-size:var(--caption);font-weight:500;border-color:transparent;min-width:0}
 .returns button:hover,.returns button[aria-pressed=true]{border-color:var(--teal)}
 .returns div{height:114px;position:relative;margin:3px 0}
@@ -372,6 +374,7 @@ button:disabled{opacity:.45;cursor:default}
 #settings .card a{display:inline-block}
 #tax .sub,#settings .sub{margin-top:6px}
 #transactions .choices,#tax .choices,.title select{max-width:100%;min-width:0}
+#performance .title .choices{width:100%;min-width:0}
 @media(max-width:740px){#settingsNav{margin-left:0}.title select{width:100%}#tax .choices,.tabs{width:100%}.tabs button{flex:auto}#tax .stats>div:first-child{grid-column:1/-1}#accounts td:first-child{min-width:65px}}
 @media print{
  header,footer,button,#tax a{display:none!important}
@@ -715,7 +718,8 @@ button:disabled{opacity:.45;cursor:default}
 </section>
 <section id="performance" hidden>
 <div class="row title filterTitle"><h1>Performance</h1>
-<select id="scope" aria-label="Performance account"></select>
+<div class="choices"><select id="scope" aria-label="Performance account"></select>
+<select id="performanceYear" aria-label="Performance year"></select></div>
 <p>Returns through January 15, 2027 · CAD</p></div>
 <article class="card">
 <div class="row" id="returnIntro">
@@ -935,7 +939,7 @@ for(const event of ['change','pointerdown','keydown','focusout']){
 }
 const money=n=>(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-CA',{maximumFractionDigits:2});
 const signed=n=>(n>0?'+':'')+money(n);
-const pct=n=>(n>0?'+':'')+n.toFixed(2)+'%';
+const pct=(n,digits=2)=>(n>0?'+':'')+n.toFixed(digits)+'%';
 // These fictional accounts come from the demo, never from production configuration.
 const example=new URLSearchParams(location.search).get('example');
 // Display-only example. The deployed application chooses its environment at startup.
@@ -1218,7 +1222,9 @@ function selectPeriod(next){
 el('ranges').onclick=e=>{if(e.target.tagName==='BUTTON')selectPeriod(e.target.textContent)};
 el('chartFrom').onchange=el('chartTo').onchange=()=>selectPeriod('Custom');
 new ResizeObserver(growth).observe(el('growth'));
-let year=2026;
+const yearPicker=el('performanceYear');
+for(const y of [...years].reverse())yearPicker.add(new Option(y===years.at(-1)?y+' YTD':y,y));
+yearPicker.value=2026;
 let showTwr=new URLSearchParams(location.search).get('return')==='twr';
 const returnPeriods=['YTD','1 year','3 years','5 years','10 years','Lifetime'];
 const returnText=rate=>rate===null?'—':pct(rate);
@@ -1282,6 +1288,7 @@ function comparisonGrid(series){
    '<div><small>'+name+'</small>'+series.map((rates,j)=>'<span class="'+labels[j][0]+'">'+returnText(rates[i])+'</span>').join('')+'</div>').join('');
 }
 function performanceView(){
+ const year=+yearPicker.value;
  const account=Number(el('scope').value),history=scopedHistory(account);
  const compare=showTwr&&!account,method=showTwr?'TWR':'XIRR';
  const annual=new Map(history.total.map(r=>[r.year,showTwr?sampleTwr(r,history,account):r.rate]));
@@ -1306,7 +1313,7 @@ function performanceView(){
  const bar=(n,i)=>n===null?'':'<i class="'+['actual','baseline','market'][i]+'" style="height:'+Math.abs(scale*n)+'%;bottom:'+(zero+Math.min(0,scale*n))+'%"></i>';
  el('returns').classList.toggle('comparing',compare);
  el('returns').innerHTML=rows.map(r=>{
-   const value=r.rate===null?'—':(r.rate>0?'+':'')+r.rate.toFixed(1)+'%';
+   const value=r.rate===null?'—':'<span class="full-rate">'+pct(r.rate)+'</span><span class="short-rate">'+pct(r.rate,1)+'</span>';
    const label=r.year===history.latest.year?'YTD':r.year;
    return '<button data-year="'+r.year+'" aria-pressed="'+(year===r.year)+'" class="'+(r.rate===null?'':r.rate<0?'down':'up')+'">'+value+
      '<div aria-hidden="true">'+[r.rate,...r.bench].map(bar).join('')+'</div>'+label+'</button>';
@@ -1334,7 +1341,8 @@ function performanceView(){
 }
 el('personalReturn').onclick=()=>{showTwr=false;performanceView()};
 el('portfolioReturn').onclick=()=>{showTwr=true;performanceView()};
-el('returns').onclick=e=>{const b=e.target.closest('button');if(b){year=+b.dataset.year;performanceView();el('returns').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
+yearPicker.onchange=performanceView;
+el('returns').onclick=e=>{const b=e.target.closest('button');if(b){yearPicker.value=b.dataset.year;performanceView();el('returns').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
 // All sample portfolios are worth $360,000. No live planner calls.
 // Intraday moves in percent for the fictional holdings with quote history.
 const paths={VCN:[0,.12,.08,.22,.34,.28,.4,.38,.5],VTI:[0,-.22,-.05,.07,.03,.25,.18,.2],XAW:[0,.1,-.1,.25,.3,.22,.42,.4],ZAG:[0,.03,-.12,-.03,-.23,-.17,-.2]};
@@ -1681,7 +1689,8 @@ function ledger(){
      cell('CAD',signed(f.amount))+'<td>'+source(f)+'</td></tr>';
  }).join('')||'<tr><td colspan="8">No matching activity.</td></tr>';
  const net=records(n).filter(r=>!y||r.year===y).reduce((sum,r)=>sum+r.flow,0);
- el('net').textContent=kind==='Buys and sells'?selected.length+(selected.length===1?' entry':' entries'):'Net contributions '+signed(net);
+ const count=selected.length+(selected.length===1?' entry':' entries');
+ el('net').textContent=kind==='Buys and sells'?count:count+' · Net contributions '+signed(net);
  el('activityCsv').disabled=!selected.length;
  el('activityCsv').onclick=()=>exportRows('activity-'+(y||'all'),[
    ['Date','Account','Source','Type','Symbol','Units','Currency','Unit price','Fee','CAD rate','Net CAD'],

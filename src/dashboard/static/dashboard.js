@@ -1,13 +1,19 @@
 'use strict';
 const filters = document.querySelector('.filters');
-filters.addEventListener('change', () => filters.requestSubmit());
+const bars = document.querySelector('.bars');
+filters.addEventListener('change', event => {
+  if (bars && event.target.name === 'year') {
+    bars.querySelector(`a[data-year="${event.target.value}"]`).click();
+  } else {
+    filters.requestSubmit();
+  }
+});
 for (const row of document.querySelectorAll('.directory tr:has(a)')) {
   row.addEventListener('click', event => {
     if (!event.target.closest('a') && !window.getSelection().toString()) row.querySelector('a').click();
   });
 }
 
-const bars=document.querySelector('.bars');
 if(bars){
   bars.addEventListener('click',event=>{
     const link=event.target.closest('a[data-year]');

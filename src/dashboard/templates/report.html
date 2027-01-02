@@ -47,12 +47,14 @@
     {% for a in accounts %}<option value="{{ a.key }}" {% if a.key==account %}selected{% endif %}>{{ a.name }}{% if a.number %} · {{ a.number }}{% endif %}</option>{% endfor %}
    </select>
    {% if page=='performance' %}
-   <input type="hidden" name="year" value="{{ year }}">
    <input type="hidden" name="method" value="{{ method }}">
-   {% elif page=='transactions' %}
+   {% endif %}
+   {% if page!='overview' %}
    <select name="year" aria-label="Year">
+    {% if page=='transactions' %}
     <option value="0" {% if not year %}selected{% endif %}>All years</option>
-    {% for y in years %}<option {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+    {% endif %}
+    {% for y in years if page=='transactions' or y in annual %}<option {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
    </select>
    {% endif %}
    <noscript><button>Apply</button></noscript>
@@ -223,7 +225,7 @@
   </tbody></table></div>
   <div class="row bottom">
    <a class="button" href="/transactions?account={{ account }}&amp;year={{ year }}&amp;download=true">Export CSV</a>
-   <b>Net contributions {{ net|money }}</b>
+   <b>{{ flows|length }} {{ 'entry' if flows|length==1 else 'entries' }} · Net contributions {{ net|money }}</b>
   </div>
  </article>
  {% endif %}

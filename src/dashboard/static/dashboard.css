@@ -52,9 +52,8 @@ h1,h2,h3{font-weight:650}
 a{font-weight:600}
 p,small,.row span,.legend,output{color:var(--muted)}
 .subtitle{margin:0 0 22px}
-.title select{width:335px}
 .filters{min-width:0;max-width:100%}
-@media(max-width:740px){.title select{width:100%}}
+@media(min-width:741px){.title select[name=account]{width:335px}}
 strong,b{color:var(--ink)}
 header strong{color:white}
 a{color:var(--teal);text-underline-offset:3px}
@@ -136,6 +135,7 @@ details p,summary{font-size:13px}
 .bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:5px;margin:12px 0}
 .bars a{display:block;text-align:center;padding:6px 0;font-size:13px;font-weight:500;text-decoration:none;border:1px solid transparent;border-radius:7px;color:var(--ink)}
 .bars a:hover,.bars a[aria-current]{background:var(--mint);border-color:var(--teal)}
+.short-rate{display:none}
 .bars svg{width:100%;height:114px;display:block;color:var(--line);margin-block:3px}
 .gain{fill:var(--teal)}
 .loss{fill:var(--loss)}
@@ -154,6 +154,8 @@ details p,summary{font-size:13px}
 @media(max-width:650px){
  .horizons{grid-template-columns:repeat(3,minmax(0,1fr))}
  .bars{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .full-rate{display:none}
+ .short-rate{display:inline}
  .bars svg{height:76px}
  .year>.row:first-child{display:grid;grid-template-columns:1fr 1fr}
 }
