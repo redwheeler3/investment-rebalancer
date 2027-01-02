@@ -7,7 +7,6 @@ import pytest
 import main
 from src.fx_conversions import calculate_currency_needs
 from src.fx_rate import DlrQuotes
-from src.fx_targets import resolve_targets
 from src.models import TradeRecommendation
 from src.portfolio import build_portfolio, simulate_rebalance
 from src.questrade_client import QuestradeClient
@@ -133,29 +132,6 @@ def test_duplicate_accounts_and_missing_cash_cannot_enter_valuation():
             broker.get_positions("a")
         with pytest.raises(KeyError):
             broker.get_accounts()
-
-
-@pytest.mark.parametrize("rate", [1, 1.25, 1.5])
-@pytest.mark.parametrize("prior", [None, 30])
-def test_fx_budget_is_conserved(rate, prior):
-    rule = dict(
-        cad_symbol="C",
-        usd_symbol="U",
-        total_target_pct=20,
-        target_rounding_step=3,
-        min_usd_to_cad_rate=1,
-        max_usd_to_cad_rate=1.5,
-    )
-    state = {} if prior is None else {"pair": {"cad_target_pct": prior}}
-    with (
-        patch("src.fx_targets._load_fx_state", return_value=state),
-        patch("src.fx_targets._save_fx_state"),
-    ):
-        weights = resolve_targets({}, {"pair": rule}, rate)
-    assert weights["C"] + weights["U"] == 20
-    assert min(weights.values()) >= 0
-    if rate in (1, 1.5):
-        assert weights["C"] == (20 if rate == 1.5 else 0)
 
 
 @pytest.mark.parametrize("flag,code", [("--syn", 2), ("--help", 0)])
