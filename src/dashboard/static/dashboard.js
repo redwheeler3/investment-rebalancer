@@ -1,6 +1,27 @@
 'use strict';
 const filters = document.querySelector('.filters');
 const bars = document.querySelector('.bars');
+const coverage = document.querySelector('.coverage');
+if (coverage) {
+  // Keep the controls in place across GETs, even when open coverage changes height.
+  const key = 'activity-position-' + document.body.dataset.mode;
+  try {
+    const saved = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    if (saved) {
+      const [top, open] = JSON.parse(saved);
+      coverage.open = open;
+      const y = scrollY + filters.getBoundingClientRect().top - top;
+      document.body.style.minHeight = (innerHeight + y) + 'px';
+      window.scrollTo(0, y);
+    }
+    filters.addEventListener('submit', () => {
+      sessionStorage.setItem(key, JSON.stringify([filters.getBoundingClientRect().top, coverage.open]));
+    });
+  } catch {
+    // Filtering still works when the browser blocks tab storage.
+  }
+}
 filters.addEventListener('change', event => {
   if (bars && event.target.name === 'year') {
     bars.querySelector(`a[data-year="${event.target.value}"]`).click();

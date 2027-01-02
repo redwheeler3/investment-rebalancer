@@ -57,7 +57,9 @@ def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts()
         assert buy["Currency"] == "USD" and buy["Amount CAD"] == ""
         assert export("kind=broker&account=3")[0]["Activity type"] == "Dividends"
         assert export("kind=trades&account=2")[0]["Amount CAD"] == "-1000"
-        assert "Net contributions" not in client.get("/transactions?kind=trades").text
+        page = client.get("/transactions?kind=trades&year=2025&account=3").text
+        assert "Net contributions" not in page and buy["Transaction date"] in page
+        assert buy["Number"] not in page and buy["Settlement date"] not in page
 
 
 def test_performance_method_changes_returns_and_preserves_dollar_amounts():

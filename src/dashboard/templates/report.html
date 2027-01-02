@@ -44,7 +44,7 @@
    {% endif %}
    <select name="account" aria-label="Account">
     <option value="0">Household</option>
-    {% for a in accounts %}<option value="{{ a.key }}" {% if a.key==account %}selected{% endif %}>{{ a.name }}{% if a.number %} · {{ a.number }}{% endif %}</option>{% endfor %}
+    {% for a in accounts %}<option value="{{ a.key }}" {% if a.key==account %}selected{% endif %}>{{ a.name }}{% if page!='transactions' and a.number %} · {{ a.number }}{% endif %}</option>{% endfor %}
    </select>
    {% if page=='performance' %}
    <input type="hidden" name="method" value="{{ method }}">
@@ -214,7 +214,7 @@
   <summary>Broker coverage · {{ coverage|length }} {{ 'account' if coverage|length==1 else 'accounts' }}</summary>
   <p>First and last entries in the Questrade exports for this selection. Dates do not establish continuous coverage.</p>
   {% for span in coverage %}
-   <div class="row"><b>{{ span.account.name }} · {{ span.account.number }}</b>
+   <div class="row"><b>{{ span.account.name }}</b>
     <span>{{ span.first }} – {{ span.last }} · {{ span.count }} {{ 'entry' if span.count==1 else 'entries' }}</span></div>
   {% else %}<p>No Questrade export for this selection.</p>{% endfor %}
  </details>
@@ -227,15 +227,13 @@
   {% endif %}
   <div class="scroll"><table class="flows"><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>{{ 'Net (CAD)' if kind=='flows' else 'Net' }}</th><th>Source</th></tr></thead>
   <tbody>{% for r in rows %}
-   <tr><td>{{ r.day }}{% if r.trade and r.settlement_day!=r.day.isoformat() %}<small>Settlement · {{ r.settlement_day }}</small>{% endif %}</td>
-   <td>{{ r.account.name }}<small>{{ r.account.number }}</small></td>
+   <tr><td>{{ r.day }}</td><td>{{ r.account.name }}</td>
    {% if kind=='flows' %}
    <td>{{ 'Withdrawal' if r.net<0 else 'Contribution' }}</td>
    {% else %}
    <td><details>
     <summary>{{ r.action|capitalize if r.trade else r.activity_type }}{% if r.symbol %} · {{ r.symbol }}{% endif %}</summary>
     <p>{{ r.description }}</p>
-    <p>{{ 'Trade' if r.trade else 'Transaction' }} · {{ r.day }}<br>Settlement · {{ r.settlement_day }}</p>
     <p>Gross · {{ r.gross|money(r.currency) }}<br>Action · {{ r.action or '—' }}<br>Activities · Row {{ r.source_row }}</p>
    </details></td>
    {% endif %}
