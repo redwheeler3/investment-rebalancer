@@ -16,7 +16,18 @@ from tests.test_activity_history import NOW, START, client, posting
 def test_reopen_incremental_replay_and_disputed_days(journal, tmp_path):
     number = "0007"
     source = client(number)
-    row = posting("-10.25", currency="USD", symbolId=2**64 - 1)
+    row = posting(
+        "-10.25",
+        currency="USD",
+        symbolId=2**64 - 1,
+        type="Trades",
+        action="Buy",
+        quantity=1,
+        price="10.25",
+        grossAmount="-10.25",
+        tradeDate=(NOW - timedelta(days=5)).isoformat(),
+        settlementDate=(NOW - timedelta(days=4)).isoformat(),
+    )
     source.get_activities.return_value = [row, row]
     journal.collect([source], START, NOW)
     portfolio = PortfolioSummary(
@@ -61,6 +72,12 @@ def test_reopen_incremental_replay_and_disputed_days(journal, tmp_path):
             1,
         )
         with engine.connect() as db:
+            dates = db.execute(
+                text(
+                    "SELECT DISTINCT date(trade_at), date(settlement_at), date(posted_at), broker_day FROM current_activity"
+                )
+            ).one()
+            assert dates == ("2027-03-14", "2027-03-15", "2027-03-19", "2027-03-19")
             assert db.execute(
                 text(
                     "SELECT number, value_cad FROM broker_account b JOIN account_valuation v ON b.id=v.account_id"
