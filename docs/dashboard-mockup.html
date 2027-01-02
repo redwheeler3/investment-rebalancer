@@ -757,14 +757,14 @@ button:disabled{opacity:.45;cursor:default}
 <div class="row"><h2>Activity</h2><div class="choices">
 <select id="kind" aria-label="Activity type"><option>All activity</option><option>Contributions and withdrawals</option><option>Buys and sells</option></select>
 <select id="filter" aria-label="Transaction account"></select><select id="period" aria-label="Transaction year"></select></div></div>
-<p class="sub">Trades use settlement dates. Prices and fees are in the trading currency.</p>
+<p class="sub">Buy and sell dates reflect execution. Prices and fees are in the trading currency.</p>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>Net (CAD)</th><th>Source</th></tr></thead><tbody id="ledger"></tbody></table></div>
 <div class="line"><button class="csv" id="activityCsv">Export CSV</button><b id="net"></b></div></article>
 </section>
 <section id="tax" hidden>
 <div class="row title filterTitle"><h1>Capital gains</h1>
 <div class="choices"><select id="taxOwner" aria-label="Taxpayer and account"></select><select id="taxYear" aria-label="Tax year"><option>2026</option><option selected>2025</option></select></div>
-<p>Non-registered accounts · Canadian dollars</p></div>
+<p>Non-registered accounts · Settlement dates · Canadian dollars</p></div>
 <div id="taxReport"></div>
 </section>
 <section id="settings" hidden>
@@ -1684,7 +1684,7 @@ function ledger(){
    const label=type(f)+(f.symbol?' · '+f.symbol:'');
    const title=f.type==='Sell'&&account.taxable?'<a href="#sale-'+f.id+'">'+label+'</a>':label;
    const native=v=>(f.currency==='USD'?'US':'')+dollars(v);
-   return '<tr><td>'+(f.date||flowDay(f))+'</td><td>'+account.owner+' · '+account.type+'<small>'+account.number+'</small></td><td><b>'+title+'</b></td>'+
+   return '<tr><td>'+(f.date||flowDay(f))+(f.settlement&&f.settlement!==f.date?'<small>Settlement · '+f.settlement+'</small>':'')+'</td><td>'+account.owner+' · '+account.type+'<small>'+account.number+'</small></td><td><b>'+title+'</b></td>'+
      cell('Units',f.qty||null)+cell('Price',f.qty?native(f.price):null)+cell('Fee',f.qty?native(f.fee):null)+
      cell('CAD',signed(f.amount))+'<td>'+source(f)+'</td></tr>';
  }).join('')||'<tr><td colspan="8">No matching activity.</td></tr>';
@@ -1693,8 +1693,8 @@ function ledger(){
  el('net').textContent=kind==='Buys and sells'?count:count+' · Net contributions '+signed(net);
  el('activityCsv').disabled=!selected.length;
  el('activityCsv').onclick=()=>exportRows('activity-'+(y||'all'),[
-   ['Date','Account','Source','Type','Symbol','Units','Currency','Unit price','Fee','CAD rate','Net CAD'],
-   ...selected.map(f=>[f.date||flowDay(f),currentAccount(f.account).label,source(f),type(f),f.symbol||'',f.qty||'',f.currency||'CAD',f.qty?f.price:'',f.fee??'',f.rate??1,f.amount.toFixed(2)])
+   ['Transaction date','Settlement date','Account','Source','Type','Symbol','Units','Currency','Unit price','Fee','CAD rate','Net CAD'],
+   ...selected.map(f=>[f.date||flowDay(f),f.settlement||'',currentAccount(f.account).label,source(f),type(f),f.symbol||'',f.qty||'',f.currency||'CAD',f.qty?f.price:'',f.fee??'',f.rate??1,f.amount.toFixed(2)])
  ]);
 }
 el('period').onchange=el('kind').onchange=ledger;
@@ -2528,15 +2528,15 @@ updateStatement();
 // One set of posted events feeds Transactions and the non-registered sale worksheets.
 const taxableAccounts=accounts.filter(a=>a.taxable);
 const securityEntries=[];
-function post(account,date,type,symbol,qty,price,fee,currency='CAD',rate=1){
+function post(account,date,settlement,type,symbol,qty,price,fee,currency='CAD',rate=1){
  const native=type==='Sell'?qty*price-fee:type==='Return of capital'?price:-(qty*price+fee);
- securityEntries.push({id:securityEntries.length+1,account,date,year:+date.slice(0,4),type,symbol,qty,price,fee,currency,rate,
+ securityEntries.push({id:securityEntries.length+1,account,date,year:+date.slice(0,4),settlement,settlementYear:+settlement.slice(0,4),type,symbol,qty,price,fee,currency,rate,
    source:type==='Return of capital'?'Issuer':'Broker',amount:Math.round(native*rate*100)/100});
 }
-post(1,'2027-01-08','Buy','VCN',36,50,0);
-post(2,'2027-01-06','Sell','VTI',8,249,0,'USD',1.4);
-post(6,'2027-01-11','Buy','XAW',50,39,0);
-post(7,'2027-01-12','Sell','VTI',10,250,0,'USD',1.4);
+post(1,'2027-01-08','2027-01-11','Buy','VCN',36,50,0);
+post(2,'2027-01-06','2027-01-07','Sell','VTI',8,249,0,'USD',1.4);
+post(6,'2027-01-11','2027-01-12','Buy','XAW',50,39,0);
+post(7,'2027-01-12','2027-01-13','Sell','VTI',10,250,0,'USD',1.4);
 // This sample has one non-registered account per taxpayer and one symbol
 // per security. Opening costs are CAD, including for USD-denominated trades.
 const openingPools=new Map();
@@ -2547,35 +2547,35 @@ for(const a of taxableAccounts){
  const currency=usd?'USD':'CAD';
  openingPools.set(a.id,[{symbol,name:usd?'World Index':corporate?'Maple Industries':'Cedar Energy',
    openingUnits:100,openingCost:usd?5250:corporate?4000:3300}]);
- for(const [day,type,qty,price,fee,rate] of [
-   ['2025-02-05','Buy',50,50,10,1.36],
-   ['2025-03-18','Reinvestment',2,45,0,1.39],
-   ['2025-04-01','Return of capital',0,140,0,1.35],
-   ['2025-07-03','Sell',40,60,10,1.38],
-   ['2025-10-10','Sell',20,55,5,1.4],
-   ['2026-12-22','Sell',12,30,5,1.37]
- ])post(a.id,day,type,symbol,qty,price,fee,currency,usd?rate:1);
+ for(const [day,settlement,type,qty,price,fee,rate] of [
+   ['2025-02-04','2025-02-05','Buy',50,50,10,1.36],
+   ['2025-03-18','2025-03-18','Reinvestment',2,45,0,1.39],
+   ['2025-04-01','2025-04-01','Return of capital',0,140,0,1.35],
+   ['2025-07-02','2025-07-03','Sell',40,60,10,1.38],
+   ['2025-10-09','2025-10-10','Sell',20,55,5,1.4],
+   corporate?['2025-12-31','2026-01-02','Sell',12,30,5,1.37]:['2026-12-21','2026-12-22','Sell',12,30,5,1.37]
+ ])post(a.id,day,settlement,type,symbol,qty,price,fee,currency,usd?rate:1);
 }
 // The corporate example includes a full disposal, a purchase between
 // sales and the same security held independently by another taxpayer.
 const company=taxableAccounts.at(-1);
 for(const [symbol,name,openingUnits,openingCost,events] of [
  ['ALDR','Alder Financial',80,2720,[
-   ['03-10','Sell',30,40],['04-15','Buy',50,42],['06-18','Sell',40,46]]],
+   ['03-07','03-10','Sell',30,40],['04-14','04-15','Buy',50,42],['06-17','06-18','Sell',40,46]]],
  ['BAY.U','Bay Networks',50,4800,[
-   ['05-20','Sell',50,64,1.39]]],
+   ['05-19','05-20','Sell',50,64,1.39]]],
  ['CEDR','Cedar Energy',0,0,[
-   ['02-12','Buy',120,31],['08-22','Sell',72,38]]],
+   ['02-11','02-12','Buy',120,31],['08-21','08-22','Sell',72,38]]],
  ['NTH','North Rail',200,8200,[
-   ['05-12','Sell',45,37],['09-23','Sell',55,39]]],
+   ['05-09','05-12','Sell',45,37],['09-22','09-23','Sell',55,39]]],
  ['RIVR','River Utilities',0,0,[
-   ['04-02','Buy',160,20],['11-14','Sell',160,23]]],
+   ['04-01','04-02','Buy',160,20],['11-13','11-14','Sell',160,23]]],
  ['WLD.U','World Index',75,3600,[
-   ['01-22','Buy',25,38,1.44],['09-10','Sell',35,52,1.38]]]
+   ['01-21','01-22','Buy',25,38,1.44],['09-09','09-10','Sell',35,52,1.38]]]
 ]){
  openingPools.get(company.id).push({symbol,name,openingUnits,openingCost});
- for(const [day,type,qty,price,rate] of events){
-   post(company.id,'2025-'+day,type,symbol,qty,price,5,rate?'USD':'CAD',rate??1);
+ for(const [day,settlement,type,qty,price,rate] of events){
+   post(company.id,'2025-'+day,'2025-'+settlement,type,symbol,qty,price,5,rate?'USD':'CAD',rate??1);
  }
 }
 el('taxOwner').value=company.id;
@@ -2586,21 +2586,21 @@ function taxCases(owner,year){
  const pools=new Map(openingPools.get(owner.id).map(p=>[p.symbol,{
    symbol:p.symbol,name:p.name,units:p.openingUnits,cost:p.openingCost,sales:[],history:[]
  }]));
- const events=securityEntries.filter(e=>e.account===owner.id&&e.year<=year).sort((a,b)=>a.date.localeCompare(b.date));
+ const events=securityEntries.filter(e=>e.account===owner.id&&e.settlementYear<=year).sort((a,b)=>a.settlement.localeCompare(b.settlement));
  for(const entry of events){
    const pool=pools.get(entry.symbol);
-   const {date,type,qty,price,fee,rate,currency}=entry;
+   const {settlement,type,qty,price,fee,rate,currency}=entry;
    const {units,cost,history,sales}=pool;
    const gross=qty*price*rate,expense=fee*rate;
-   if(entry.year===year&&!history.length)history.push([year+'-01-01','Opening balance','','','','','',units,cost]);
+   if(entry.settlementYear===year&&!history.length)history.push([year+'-01-01','Opening balance','','','','','',units,cost]);
    if(type==='Sell'){
      const basis=qty===units?cost:cost*qty/units;
-     if(entry.year===year)sales.push({...entry,gross,expense,basis,gain:gross-basis-expense,units,cost});
+     if(entry.settlementYear===year)sales.push({...entry,gross,expense,basis,gain:gross-basis-expense,units,cost});
      pool.units-=qty;
      pool.cost-=basis;
    }else if(type==='Return of capital')pool.cost-=price*rate;
    else{pool.units+=qty;pool.cost+=gross+expense}
-   if(entry.year===year)history.push([date,type,type==='Sell'?-qty:qty||'',currency,price,fee,rate,pool.units,pool.cost]);
+   if(entry.settlementYear===year)history.push([settlement,type,type==='Sell'?-qty:qty||'',currency,price,fee,rate,pool.units,pool.cost]);
  }
  return [...pools.values()].filter(p=>p.sales.length).sort((a,b)=>a.symbol.localeCompare(b.symbol));
 }
@@ -2613,8 +2613,9 @@ const saleCount=n=>n+(n===1?' sale':' sales');
 const costColumns=['Date','Event','Units ±','Currency','Price or adj.','Fee','FX','Units held','ACB (CAD)','ACB / unit'];
 const averageCost=(units,cost)=>units?'$'+(cost/units).toFixed(6):'—';
 function saleDetails(t){
- const conversion=t.currency==='USD'?'<p>USD '+amount(t.qty*t.price)+' proceeds and USD '+amount(t.fee)+' fee × '+t.rate.toFixed(4)+' CAD/USD · sample daily rate, '+dateLabel(t.date)+'</p>':'';
- return '<details class="sale" id="sale-'+t.id+'"><summary><span>'+dateLabel(t.date)+' · '+t.qty+' units at '+t.currency+' '+amount(t.price)+'</span>'+gainText(t.gain)+'</summary>'+
+ const conversion=t.currency==='USD'?'<p>USD '+amount(t.qty*t.price)+' proceeds and USD '+amount(t.fee)+' fee × '+t.rate.toFixed(4)+' CAD/USD · sample daily rate, '+dateLabel(t.settlement)+'</p>':'';
+ return '<details class="sale" id="sale-'+t.id+'"><summary><span>'+dateLabel(t.settlement)+' · '+t.qty+' units at '+t.currency+' '+amount(t.price)+'</span>'+gainText(t.gain)+'</summary>'+
+   '<p>Traded '+dateLabel(t.date)+' · Settled '+dateLabel(t.settlement)+'</p>'+
    '<p>ACB before sale · '+dollars(t.cost)+' ÷ '+t.units+' units = '+averageCost(t.units,t.cost)+' per unit</p>'+
    '<p>ACB of '+t.qty+' units sold · '+dollars(t.basis)+'</p>'+conversion+
    '<div class="math">'+dollars(t.gross)+' proceeds − '+dollars(t.basis)+' ACB − '+dollars(t.expense)+' fees = '+gainText(t.gain)+'</div>'+
@@ -2664,7 +2665,12 @@ function taxReport(){
    item.scrollIntoView({block:'start'});
    e.target.value='';
  };
- el('sourceTrades').onclick=()=>{el('period').value=String(year);el('kind').value='All activity';setScope(owner.id)};
+ el('sourceTrades').onclick=()=>{
+   const tradeYears=new Set(sales.map(t=>t.year));
+   el('period').value=tradeYears.size===1?sales[0].year:0;
+   el('kind').value='All activity';
+   setScope(owner.id);
+ };
  el('taxPrint').onclick=()=>{
    const closed=[...el('taxReport').querySelectorAll('details:not([open])')];
    closed.forEach(t=>t.open=true);
@@ -2681,8 +2687,8 @@ function taxReport(){
    ['Totals',sales.length,gross,basis,expenses,net],
    ...pools.flatMap(p=>[
      [],['Security',p.symbol,p.name],
-     ['Settlement','Units sold','Currency','Price','Fee','CAD per unit currency','Opening units','Opening ACB CAD','Average CAD','Proceeds CAD','ACB sold CAD','Fees CAD','Gain CAD','Closing units','Closing ACB CAD'],
-     ...p.sales.map(t=>[t.date,t.qty,t.currency,t.price,t.fee,t.rate,t.units,t.cost,t.cost/t.units,t.gross,t.basis,t.expense,t.gain,t.units-t.qty,t.cost-t.basis]),
+     ['Trade','Settlement','Units sold','Currency','Price','Fee','CAD per unit currency','Opening units','Opening ACB CAD','Average CAD','Proceeds CAD','ACB sold CAD','Fees CAD','Gain CAD','Closing units','Closing ACB CAD'],
+     ...p.sales.map(t=>[t.date,t.settlement,t.qty,t.currency,t.price,t.fee,t.rate,t.units,t.cost,t.cost/t.units,t.gross,t.basis,t.expense,t.gain,t.units-t.qty,t.cost-t.basis]),
      [],[p.symbol+' ACB history'],costColumns,...p.history.map(row=>[...row,row[7]?row[8]/row[7]:''])
    ])
  ]);
@@ -3014,7 +3020,7 @@ function navigate(){
  const sale=saleId&&securityEntries.find(t=>t.id===+saleId[1]&&t.type==='Sell'&&currentAccount(t.account).taxable);
  if(sale){
    el('taxOwner').value=sale.account;
-   el('taxYear').value=sale.year;
+   el('taxYear').value=sale.settlementYear;
    taxReport();
    const target=el('sale-'+sale.id);
    for(const detail of el('taxReport').querySelectorAll('details'))detail.open=detail.contains(target);

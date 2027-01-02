@@ -22,15 +22,21 @@ ROOT = Path(__file__).parent
 templates = Jinja2Templates(directory=ROOT / "templates")
 
 
-def money(value):
-    return ("−" if value < 0 else "") + f"${abs(value):,.2f}"
+def money(value, currency="CAD", *, price=False):
+    symbol = "US$" if currency == "USD" else "$"
+    digits = max(2, -value.normalize().as_tuple().exponent) if price else 2
+    return ("−" if value < 0 else "") + symbol + f"{abs(value):,.{digits}f}"
 
 
 def percent(rate, precision=2):
     return "—" if rate is None else f"{rate:+.{precision}%}".replace("-", "−")
 
 
-templates.env.filters.update(money=money, percent=percent)
+def compact(value):
+    return format(value.normalize(), "f")
+
+
+templates.env.filters.update(money=money, percent=percent, compact=compact)
 
 
 def csv_report(page, context):
@@ -78,10 +84,57 @@ def csv_report(page, context):
                     "Insufficient valuation evidence" if r.rate is None else "",
                 ]
             )
-    else:
+    elif context["kind"] == "flows":
         writer.writerow(["Date", "Account", "Amount CAD"])
-        for day, item, amount in context["flows"]:
-            writer.writerow([day, csv_label(item.name), amount])
+        for row in context["rows"]:
+            writer.writerow([row["day"], csv_label(row["account"].name), row["net"]])
+    else:
+        writer.writerow(
+            [
+                "Transaction date",
+                "Account",
+                "Number",
+                "Account type",
+                "Settlement date",
+                "Activity type",
+                "Action",
+                "Symbol",
+                "Description",
+                "Units",
+                "Currency",
+                "Price",
+                "Gross",
+                "Commission",
+                "Net",
+                "Amount CAD",
+                "Source",
+                "Source row",
+            ]
+        )
+        for row in context["rows"]:
+            item = row["account"]
+            writer.writerow(
+                [
+                    row["day"],
+                    csv_label(item.name),
+                    csv_label(item.number),
+                    csv_label(row["account_type"]),
+                    row["settlement_day"],
+                    csv_label(row["activity_type"]),
+                    csv_label(row["action"]),
+                    csv_label(row["symbol"]),
+                    csv_label(row["description"]),
+                    row["quantity"],
+                    row["currency"],
+                    row["price"],
+                    row["gross"],
+                    row["commission"],
+                    row["net"],
+                    row["net"] if row["currency"] == "CAD" else "",
+                    "Demo" if row["digest"] == "demo" else "Questrade Activities",
+                    row["source_row"],
+                ]
+            )
     return Response(
         out.getvalue(),
         media_type="text/csv",
@@ -140,6 +193,7 @@ def create_app(*, demo: bool = False) -> FastAPI:
         account: int = 0,
         year: int | None = None,
         method: Literal["xirr", "twr"] = "xirr",
+        kind: Literal["flows", "broker", "trades"] = "flows",
         download: bool = False,
     ):
         user = login.current(request) if login else None
@@ -150,14 +204,17 @@ def create_app(*, demo: bool = False) -> FastAPI:
         if account and account not in reports.accounts:
             raise HTTPException(404)
         period = year if year is not None else reports.through
-        data = reports.context(account, period)
-        if page == "performance" and period not in data["annual"]:
-            data["year"] = reports.through
-        if page == "transactions" and period and period not in data["years"]:
-            if download:
-                raise HTTPException(404)
-            data = reports.context(account, reports.through)
+        if page == "transactions":
+            data = reports.transactions(account, period, kind)
+            if period and period not in data["years"]:
+                if download:
+                    raise HTTPException(404)
+                data = reports.transactions(account, reports.through, kind)
+        else:
+            data = reports.context(account, period)
         if page == "performance":
+            if period not in data["annual"]:
+                data["year"] = reports.through
             reports.performance_view(data, method)
         elif page == "overview" and not account:
             data["policies"] = reports.policies()

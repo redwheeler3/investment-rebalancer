@@ -8,6 +8,7 @@ from math import prod
 
 from sqlalchemy import Engine, text
 
+from src.dashboard.activity_exports import HEADERS, load_activities, seed_activities
 from src.dashboard.closed_years import (
     AccountHistory,
     historical_result,
@@ -46,6 +47,7 @@ class Reports:
     history: dict[str, AccountHistory]
     accounts: dict[int, Account]
     through: int
+    activity: list[dict]
     marks: dict[date, dict[str, Decimal]] = field(default_factory=dict)
     benchmarks: dict[int, tuple[float, float]] = field(default_factory=dict)
 
@@ -73,7 +75,7 @@ class Reports:
                 )
                 for key, label, kind, number, savings in rows
             }
-            return cls(history, accounts, through)
+            return cls(history, accounts, through, load_activities(db))
 
     def year_rows(self, account):
         label = self.accounts[account].name if account else None
@@ -205,6 +207,55 @@ class Reports:
             zero=4 + high * scale,
         )
 
+    def transactions(self, account, year, kind):
+        """Keep the broker evidence out of the independently verified flow totals."""
+        entries = self.entries(account)
+        coverage = {}
+        years = {day.year for day, *_ in entries}
+        rows = []
+        for item in self.accounts.values():
+            if not account or item.key == account:
+                years.update(self.history[item.name].balances)
+        for row in self.activity:
+            key, day = row["account_id"], row["day"]
+            if account and account != key:
+                continue
+            years.add(day.year)
+            span = coverage.setdefault(
+                key, {"account": self.accounts[key], "last": day, "count": 0}
+            )
+            span["first"] = day
+            span["count"] += 1
+            if year and day.year != year:
+                continue
+            if kind == "broker" or (kind == "trades" and row["trade"]):
+                rows.append({**row, "account": self.accounts[key]})
+        if kind == "flows":
+            rows = [
+                {
+                    "day": day,
+                    "account": self.accounts[key],
+                    "net": amount,
+                    "currency": "CAD",
+                }
+                for day, key, _, amount in reversed(entries)
+                if not year or day.year == year
+            ]
+        return {
+            "accounts": self.accounts.values(),
+            "account": account,
+            "year": year,
+            "has_savings": any(a.kind == "savings" for a in self.accounts.values()),
+            "years": sorted(years, reverse=True),
+            "through": self.through,
+            "kind": kind,
+            "rows": rows,
+            "coverage": coverage.values(),
+            "net": sum((row["net"] for row in rows), Decimal(0))
+            if kind == "flows"
+            else None,
+        }
+
     def context(self, account, selected_year):
         selected = self.accounts.get(account)
         rows = self.year_rows(account)
@@ -234,26 +285,17 @@ class Reports:
                     "steps": steps,
                 }
             )
-        years = sorted(set(rows) | {day.year for day, *_ in entries}, reverse=True)
-        visible = [
-            (day, self.accounts[key], amount)
-            for day, key, _, amount in entries
-            if selected_year == 0 or day.year == selected_year
-        ]
         return {
             "accounts": self.accounts.values(),
-            "has_savings": any(a.kind == "savings" for a in self.accounts.values()),
             "account": account,
             "selected": selected,
             "year": selected_year,
-            "years": years,
+            "years": sorted(rows, reverse=True),
             "through": self.through,
             "inception": entries[0][0].year if entries else min(rows),
             "annual": rows,
             "lifetime": lifetime,
             "chart": chart,
-            "flows": visible,
-            "net": sum((amount for _, _, amount in visible), Decimal(0)),
             "total": sum((item.value for item in self.accounts.values()), Decimal(0)),
         }
 
@@ -334,6 +376,26 @@ def seed_demo(engine):
                     ),
                     {"id": broker.lastrowid, "name": name},
                 )
+        # fmt: off
+        buy = ("2026-01-07", "2026-01-08", "Buy", "ACME", "Acme equity",
+               "10", "24.125", "-241.25", "-1", "-242.25", "CAD", "10001010", "Trades", "Individual TFSA")
+        seed_activities(db, [("demo", [
+            HEADERS,
+            ("2026-08-10", "2026-08-11", "Sell", "ACME", "Acme equity",
+             "-12", "27.15", "325.80", "-1", "324.80", "CAD", "10001010", "Trades", "Individual TFSA"),
+            ("2026-07-15", "2026-07-15", "", "NTH", "North fund distribution",
+             "0", "0", "35", "0", "35", "USD", "30003030", "Dividends", "Individual margin"),
+            ("2026-03-11", "2026-03-12", "Sell", "NTH", "North fund",
+             "-15", "42", "630", "-1", "629", "USD", "30003030", "Trades", "Individual margin"),
+            ("2026-02-09", "2026-02-09", "BUY", "GIC3", "MAT 02/09/2029 3Y CPD",
+             "1000", "100", "0", "0", "-1000", "CAD", "20002020", "Trades", "Individual RRSP"),
+            buy, buy,
+            ("2025-12-31", "2026-01-02", "Buy", "NTH", "North fund",
+             "30", "40", "-1200", "0", "-1200", "USD", "30003030", "Trades", "Individual margin"),
+            ("2025-06-09", "2025-06-10", "Buy", "ACME", "Acme equity",
+             "5", "19", "-95", "0", "-95", "CAD", "10001010", "Trades", "Individual TFSA"),
+        ])])
+        # fmt: on
     # Fictional marks before this seed's April 5 flows and CAD total returns.
     # Earlier years intentionally lack the observations needed for TWR.
     marks = {

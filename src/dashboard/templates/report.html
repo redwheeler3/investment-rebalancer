@@ -36,10 +36,10 @@
 {% macro filters() %}
   <form class="filters" action="/{{ page }}">
    {% if page=='transactions' %}
-   <select aria-label="Activity type">
-    <option disabled>All activity · Coming soon</option>
-    <option selected>Contributions and withdrawals</option>
-    <option disabled>Buys and sells · Coming soon</option>
+   <select name="kind" aria-label="Activity type">
+    {% for value,label in [('broker','Questrade activity'),('flows','Contributions and withdrawals'),('trades','Buys and sells')] %}
+    <option value="{{ value }}" {% if kind==value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
    </select>
    {% endif %}
    <select name="account" aria-label="Account">
@@ -54,7 +54,7 @@
     {% if page=='transactions' %}
     <option value="0" {% if not year %}selected{% endif %}>All years</option>
     {% endif %}
-    {% for y in years if page=='transactions' or y in annual %}<option {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+    {% for y in years %}<option {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
    </select>
    {% endif %}
    <noscript><button>Apply</button></noscript>
@@ -69,10 +69,10 @@
  {% if page=='overview' %}
  <details class="freshness">
   <summary>Dec 31, {{ through }} · Historical snapshot · Data sources</summary>
-  <p>Values and cash flows come from verified closed years. Current balances, quotes and broker activity are coming soon.</p>
+  <p>Values and cash flows come from verified closed years. Current balances, quotes and live broker activity are coming soon.</p>
  </details>
  {% else %}
- <p class="subtitle">{{ 'Historical cash flows' if page=='transactions' else 'Returns' }} through December 31, {{ through }} · CAD</p>
+ <p class="subtitle">{{ 'Historical activity' if page=='transactions' else 'Returns' }} through December 31, {{ through }}{% if page!='transactions' or kind=='flows' %} · CAD{% endif %}</p>
  {% endif %}
  {% if page=='overview' %}
 {% set latest=annual[through] %}
@@ -210,22 +210,49 @@
   <small class="note">Statement imports and transfer matching are coming soon.</small>
  </article>
  {% endif %}
- <article class="card row"><h2>Broker coverage</h2><span class="planned">Coming soon</span></article>
+ <details class="card coverage">
+  <summary>Broker coverage · {{ coverage|length }} {{ 'account' if coverage|length==1 else 'accounts' }}</summary>
+  <p>First and last entries in the Questrade exports for this selection. Dates do not establish continuous coverage.</p>
+  {% for span in coverage %}
+   <div class="row"><b>{{ span.account.name }} · {{ span.account.number }}</b>
+    <span>{{ span.first }} – {{ span.last }} · {{ span.count }} {{ 'entry' if span.count==1 else 'entries' }}</span></div>
+  {% else %}<p>No Questrade export for this selection.</p>{% endfor %}
+ </details>
  <article class="card">
   <div class="row"><h2>Activity</h2>{{ filters() }}</div>
-  <p class="note">Closed years only. Trade details are coming soon.</p>
-  <div class="scroll"><table class="flows"><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>CAD</th><th>Source</th></tr></thead>
-  <tbody>{% for day,item,value in flows|reverse %}
-   <tr><td>{{ day }}</td><td>{{ item.name }}<small>{{ item.number }}</small></td>
-   <td>{{ 'Withdrawal' if value<0 else 'Contribution' }}</td>
-   <td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
-   <td class="{{ 'negative' if value<0 else 'positive' }}">{{ value|money }}</td>
-   <td>{{ 'Import' if user else 'Demo' }}</td></tr>
-   {% else %}<tr><td colspan="8">No cash flows for this period.</td></tr>{% endfor %}
+  {% if kind=='flows' %}
+   <p class="note">Verified cash flows used for performance. Choose Questrade activity to see broker records.</p>
+  {% else %}
+   <p class="note">Questrade exports only. Buy and sell dates reflect execution. Prices, fees and net amounts use the original currency.</p>
+  {% endif %}
+  <div class="scroll"><table class="flows"><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>{{ 'Net (CAD)' if kind=='flows' else 'Net' }}</th><th>Source</th></tr></thead>
+  <tbody>{% for r in rows %}
+   <tr><td>{{ r.day }}{% if r.trade and r.settlement_day!=r.day.isoformat() %}<small>Settlement · {{ r.settlement_day }}</small>{% endif %}</td>
+   <td>{{ r.account.name }}<small>{{ r.account.number }}</small></td>
+   {% if kind=='flows' %}
+   <td>{{ 'Withdrawal' if r.net<0 else 'Contribution' }}</td>
+   {% else %}
+   <td><details>
+    <summary>{{ r.action|capitalize if r.trade else r.activity_type }}{% if r.symbol %} · {{ r.symbol }}{% endif %}</summary>
+    <p>{{ r.description }}</p>
+    <p>{{ 'Trade' if r.trade else 'Transaction' }} · {{ r.day }}<br>Settlement · {{ r.settlement_day }}</p>
+    <p>Gross · {{ r.gross|money(r.currency) }}<br>Action · {{ r.action or '—' }}<br>Activities · Row {{ r.source_row }}</p>
+   </details></td>
+   {% endif %}
+   {% if r.quantity %}
+   <td data-field="Units">{{ r.quantity|compact }}</td>
+   <td data-field="Price">{{ r.price|money(r.currency, price=true) }}</td>
+   {% else %}<td class="missing">—</td><td class="missing">—</td>{% endif %}
+   {% if r.commission or r.trade %}<td data-field="Fee">{{ r.commission|money(r.currency) }}</td>
+   {% else %}<td class="missing">—</td>{% endif %}
+   <td data-field="Net" class="{{ 'negative' if r.net<0 else 'positive' }}">{{ r.net|money(r.currency) }}</td>
+   <td>{{ 'Demo' if not user else 'Import' if kind=='flows' else 'Questrade' }}</td></tr>
+   {% else %}<tr><td colspan="8">{{ 'No cash flows for this period.' if kind=='flows' else 'No matching records in the available Questrade exports.' }}</td></tr>{% endfor %}
   </tbody></table></div>
   <div class="row bottom">
-   <a class="button" href="/transactions?account={{ account }}&amp;year={{ year }}&amp;download=true">Export CSV</a>
-   <b>{{ flows|length }} {{ 'entry' if flows|length==1 else 'entries' }} · Net contributions {{ net|money }}</b>
+   {% if rows %}<a class="button" href="/transactions?kind={{ kind }}&amp;account={{ account }}&amp;year={{ year }}&amp;download=true">Export CSV</a>
+   {% else %}<button disabled>Export CSV</button>{% endif %}
+   <b>{{ rows|length }} {{ 'entry' if rows|length==1 else 'entries' }}{% if kind=='flows' %} · Net contributions {{ net|money }}{% endif %}</b>
   </div>
  </article>
  {% endif %}

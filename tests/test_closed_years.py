@@ -6,6 +6,7 @@ from decimal import Decimal as D
 import pytest
 from sqlalchemy import text
 
+from src.dashboard.activity_exports import HEADERS, seed_activities
 from src.dashboard.closed_years import (
     AccountHistory,
     historical_result,
@@ -13,6 +14,45 @@ from src.dashboard.closed_years import (
     seed_history,
 )
 from src.dashboard.database import open_database
+
+
+def test_export_replay_preserves_fills_and_rejects_ambiguous_replacements():
+    engine = open_database()
+    try:
+        with engine.begin() as db:
+            history = AccountHistory("investment", {}, {2025: (D(0), D(100))})
+            seed_history(db, {"A": history}, "tracker", 2025)
+            db.execute(text("INSERT INTO broker_account VALUES(1,'001')"))
+            db.execute(text("UPDATE reporting_account SET broker_id=1"))
+            buy = [
+                "2025-01-07 12:00:00 AM",
+                "2025-01-08",
+                "Buy",
+                "ABC",
+                "Sample",
+                "2",
+                "20",
+                "-40",
+                "-1",
+                "-41",
+                "CAD",
+                "001",
+                "Trades",
+                "Individual TFSA",
+            ]
+            source = ("original", [HEADERS, buy, buy])
+            assert seed_activities(db, [source, source]) == 2
+            assert seed_activities(db, [source]) == 2
+            with pytest.raises(ValueError, match="overlapping"):
+                seed_activities(db, [source, ("other", [HEADERS, buy])])
+            with pytest.raises(ValueError, match="changed"):
+                seed_activities(db, [("other", [HEADERS, buy])])
+            buy[7] = "0"
+            with pytest.raises(ValueError, match="row 2"):
+                seed_activities(db, [("bad", [HEADERS, buy])])
+            assert db.scalar(text("SELECT count(*) FROM export_activity")) == 2
+    finally:
+        engine.dispose()
 
 
 def test_verified_history_replays_without_merging_payments_or_counting_insurance():

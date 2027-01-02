@@ -710,7 +710,11 @@ load a private snapshot. Stop the server with Ctrl+C before switching modes.
 This read-only release covers closed years. Inspect year-end values and
 net contributions, select a household account, switch between XIRR and TWR,
 and open an annual bar to **See flows**. The Performance CSV uses the selected
-method and account. Transactions exports the visible period and account.
+method and account. Transactions separates verified contributions and withdrawals
+from **Questrade activity** and **Buys and sells**. Open a broker row for details.
+The CSV follows the type, period and account filters. Trades use the execution
+date and retain settlement separately. Broker amounts stay in their original
+currency until verified historical CAD rates are available.
 Household accounts always exports all closing balances. The demo includes
 fictional benchmarks. See the [differences from the mockup](docs/dashboard-spec.md#differences-between-the-closed-year-build-and-the-mockup)
 for the limits of the private snapshot and features still in development.

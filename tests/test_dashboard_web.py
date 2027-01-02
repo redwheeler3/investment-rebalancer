@@ -42,6 +42,24 @@ def test_demo_cannot_switch_to_private_data():
         assert web.csv_label(" =1+1").startswith("'")
 
 
+def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts():
+    with TestClient(web.create_app(demo=True), base_url=ORIGIN) as client:
+
+        def export(filters):
+            response = client.get("/transactions?download=true&" + filters)
+            return list(csv.DictReader(response.text.splitlines()))
+
+        (sale,) = export("kind=trades&year=2026&account=3")
+        (buy,) = export("kind=trades&year=2025&account=3")
+        assert sale["Action"] == "Sell" and buy["Action"] == "Buy"
+        assert buy["Transaction date"] == "2025-12-31"
+        assert buy["Settlement date"] == "2026-01-02"
+        assert buy["Currency"] == "USD" and buy["Amount CAD"] == ""
+        assert export("kind=broker&account=3")[0]["Activity type"] == "Dividends"
+        assert export("kind=trades&account=2")[0]["Amount CAD"] == "-1000"
+        assert "Net contributions" not in client.get("/transactions?kind=trades").text
+
+
 def test_performance_method_changes_returns_and_preserves_dollar_amounts():
     with TestClient(web.create_app(demo=True), base_url=ORIGIN) as client:
 

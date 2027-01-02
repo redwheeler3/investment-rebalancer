@@ -53,6 +53,7 @@ def publish_snapshot(engine: Engine) -> None:
             "historical_flow",
             "historical_balance",
             "closing_evidence",
+            "export_activity",
         }
         if set(inspect(db).get_table_names()) != allowed:
             raise ValueError("Unexpected conversion schema.")
