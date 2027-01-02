@@ -5,6 +5,7 @@ import csv
 from io import StringIO
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlencode
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -15,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.dashboard.database import open_database
 from src.dashboard.local_login import LocalLogin
-from src.dashboard.reports import Reports, seed_demo
+from src.dashboard.reports import TYPE_LABELS, Reports, seed_demo
 from src.dashboard.snapshot import read_snapshot
 
 ROOT = Path(__file__).parent
@@ -194,6 +195,7 @@ def create_app(*, demo: bool = False) -> FastAPI:
         year: int | None = None,
         method: Literal["xirr", "twr"] = "xirr",
         kind: Literal["all", "flows", "broker", "trades"] = "all",
+        security: str = "",
         download: bool = False,
     ):
         user = login.current(request) if login else None
@@ -213,11 +215,31 @@ def create_app(*, demo: bool = False) -> FastAPI:
                 "coverage": reports.coverage.values(),
             }
         elif page == "transactions":
-            data = reports.transactions(account, period, kind)
+            categories = request.query_params.getlist("category")
+            if any(key not in TYPE_LABELS for key in categories):
+                raise HTTPException(422)
+            if security and not any(
+                row["symbol"] == security for row in reports.activity
+            ):
+                raise HTTPException(404)
+            data = reports.transactions(account, period, kind, categories, security)
             if period and period not in data["years"]:
                 if download:
                     raise HTTPException(404)
-                data = reports.transactions(account, reports.through, kind)
+                data = reports.transactions(
+                    account, reports.through, kind, categories, security
+                )
+            data["export_query"] = urlencode(
+                {
+                    "account": account,
+                    "year": data["year"],
+                    "kind": data["kind"],
+                    "category": data["categories"],
+                    "security": security,
+                    "download": "true",
+                },
+                doseq=True,
+            )
         else:
             data = reports.context(account, period)
         if page == "performance":

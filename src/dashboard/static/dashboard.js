@@ -1,7 +1,69 @@
 'use strict';
 const filters = document.querySelector('.filters');
 const bars = document.querySelector('.bars');
-if (filters?.elements.kind) {
+function activityPicker(apply) {
+  const dialog = document.getElementById('typeDialog');
+  const trigger = document.getElementById('kind');
+  const chosen = document.getElementById('chosenTypes');
+  const clear = document.getElementById('clearTypes');
+  const submit = document.getElementById('applyTypes');
+  const boxes = [...dialog.querySelectorAll('input')];
+  const checked = () => boxes.filter(box => box.checked);
+  function update() {
+    const selection = checked();
+    const count = (selection.length ? selection : boxes).reduce((n, box) =>
+      n + Number(box.parentNode.querySelector('small').textContent), 0);
+    clear.disabled = !selection.length;
+    submit.textContent = 'Show ' + count.toLocaleString('en-CA') + (count === 1 ? ' entry' : ' entries');
+    for (const box of boxes) box.disabled = !box.checked && box.parentNode.querySelector('small').textContent === '0';
+  }
+  function render() {
+    const selection = checked();
+    chosen.replaceChildren();
+    trigger.setAttribute('aria-label', selection.length ? 'Activity types, ' + selection.length + ' selected' : 'Activity types, all activity');
+    trigger.textContent = selection.length ? selection.length + (selection.length === 1 ? ' activity type' : ' activity types') : 'All activity';
+    for (const box of selection) {
+      const label = box.parentNode.querySelector('span').textContent;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label + ' ×';
+      button.setAttribute('aria-label', 'Remove ' + label);
+      button.onclick = () => { box.checked = false; apply(); };
+      chosen.append(button);
+    }
+    if (selection.length > 1) {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'reset-types';
+      reset.textContent = 'Clear types';
+      reset.onclick = () => { boxes.forEach(box => box.checked = false); apply(); };
+      chosen.append(reset);
+    }
+  }
+  trigger.onclick = () => {
+    for (const box of boxes) box.defaultChecked = box.checked;
+    update();
+    dialog.showModal();
+  };
+  dialog.onchange = update;
+  dialog.setAttribute('closedby', 'any');
+  clear.onclick = () => { boxes.forEach(box => box.checked = false); update(); };
+  document.getElementById('cancelTypes').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    for (const box of boxes) box.checked = box.defaultChecked;
+    update();
+  };
+  submit.onclick = () => {
+    for (const box of boxes) box.defaultChecked = box.checked;
+    dialog.close();
+    apply();
+  };
+  render();
+  return render;
+}
+
+if (filters?.classList.contains('activity-filters')) {
+  activityPicker(() => filters.requestSubmit());
   // Leave room below the controls even when the filtered result is empty.
   const key = 'activity-position-' + document.body.dataset.mode;
   try {
@@ -20,6 +82,7 @@ if (filters?.elements.kind) {
   }
 }
 filters?.addEventListener('change', event => {
+  if (event.target.type === 'checkbox') return;
   if (bars && event.target.name === 'year') {
     bars.querySelector(`a[data-year="${event.target.value}"]`).click();
   } else {

@@ -392,11 +392,6 @@ button:disabled{opacity:.45;cursor:default}
 #activity td:nth-child(-n+3),#activity th:nth-child(-n+3){text-align:left}
 #activity .choices{min-width:0}
 #activity td:nth-child(3){min-width:118px}
-@media(min-width:651px) and (max-width:920px){
- #activity .choices{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto}
- #activity .choices select{min-width:0;width:100%}
- #activity #kind{grid-column:1/-1}
-}
 @media(max-width:650px){
  #activity .choices select{width:100%}
  #activity table,#activity tbody{display:block}
@@ -607,6 +602,42 @@ button:disabled{opacity:.45;cursor:default}
  #identity{width:100%;justify-content:space-between}
  #policyValues .line{column-gap:6px}
 }
+#kind{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:400;min-width:168px}
+#kind:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#typeDialog{box-sizing:border-box;width:min(610px,94vw);max-width:94vw;max-height:90dvh;color:var(--ink);padding:0;border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 44px #102f3930}
+#typeDialog[open]{display:flex;flex-direction:column}
+#typeDialog::backdrop{background:#0c29376b}
+#typeDialog>.row,.type-actions{padding:12px 20px;flex-shrink:0}
+.type-groups{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;overflow:auto;overscroll-behavior:contain;padding:14px 20px;border-block:1px solid var(--line)}
+.type-groups fieldset{min-width:0;padding:0;margin:0;border:0}
+.type-groups legend{font-size:13px;font-weight:650;color:var(--muted);padding:0;margin-bottom:3px}
+.type-groups label{display:flex;align-items:center;gap:9px;min-height:40px;font-size:14px;border-radius:6px;padding:4px;cursor:pointer}
+.type-groups label:has(:checked),.type-groups label:hover{background:var(--mint)}
+.type-groups label:has(:disabled){background:none;color:#697a80;cursor:default}
+.type-groups input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--teal)}
+.type-groups small{margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums}
+.type-actions{display:flex;justify-content:flex-end;gap:10px}
+#applyTypes{color:white;background:var(--teal);border-color:var(--teal);min-width:145px}
+#applyTypes:hover{background:#00584e}
+#clearTypes,#chosenTypes .reset-types{border:0;background:none;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+#clearTypes:disabled{color:var(--muted);text-decoration:none}
+#chosenTypes{display:flex;flex-wrap:wrap;gap:6px}
+#chosenTypes:not(:empty){margin-top:12px}
+#chosenTypes button{font-size:13px;min-height:34px;padding:5px 11px;background:var(--mint);border:1px solid #bbdad0;color:var(--teal);border-radius:17px}
+#chosenTypes button:hover{border-color:var(--teal)}
+@media(max-width:930px){
+ .activity-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%}
+ .activity-filters select,.activity-filters #kind{width:100%;min-width:0}
+}
+@media(max-width:570px){
+ .type-groups{grid-template-columns:1fr;padding:12px 16px;gap:12px}
+ .type-groups label{min-height:44px}
+ #typeDialog>.row,.type-actions{padding:9px 12px}
+ #typeDialog>.row{gap:3px}
+ #clearTypes{padding-inline:5px}
+ .activity-filters{grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .activity-filters #kind,.activity-filters select[name=account]{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -751,9 +782,17 @@ button:disabled{opacity:.45;cursor:default}
 <div class="receipt" id="savenUndo" hidden><small>Jan 15, 2027 · Latest Saven import</small><button class="inlineLink" id="undoSaven">Undo import</button></div>
 </article>
 <article class="card" id="activity">
-<div class="row"><h2 id="activityTitle">Activity</h2><div class="choices">
-<select id="kind" aria-label="Activity type"><option>All activity</option><option>Contributions and withdrawals</option><option>Buys and sells</option></select>
-<select id="filter" aria-label="Transaction account"></select><select id="period" aria-label="Transaction year"></select></div></div>
+<div class="row"><h2 id="activityTitle">Activity</h2><div class="choices activity-filters">
+<button id="kind" type="button" aria-haspopup="dialog" aria-controls="typeDialog">All activity</button>
+<dialog id="typeDialog" aria-labelledby="typeHeading">
+ <div class="row"><h2 id="typeHeading">Activity types</h2><button type="button" id="clearTypes">Clear selection</button></div>
+ <div class="type-groups"></div>
+ <div class="type-actions"><button type="button" id="cancelTypes">Cancel</button><button type="button" id="applyTypes" aria-live="polite">Apply</button></div>
+</dialog>
+<select id="filter" name="account" aria-label="Transaction account"></select>
+<select id="security" aria-label="Security"></select>
+<select id="period" aria-label="Transaction year"></select></div></div>
+<div id="chosenTypes"></div>
 <p class="notice" id="activityGap" hidden>Alex’s RRSP · Missing broker activity for January 14, 2027. <a href="#health">See System health →</a></p>
 <p class="sub">Buy and sell dates reflect execution. Prices and fees are in the trading currency.</p>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Account</th><th>Activity</th><th>Units</th><th>Price</th><th>Fee</th><th>Net (CAD)</th><th>Source</th></tr></thead><tbody id="ledger"></tbody></table></div>
@@ -1329,7 +1368,7 @@ function performanceView(){
      (delta===null?'':'<b>Household vs baseline '+(delta>0?'+':'')+delta.toFixed(2)+' percentage points</b>')+'</div>';
  }
  el('yearDetail').innerHTML='<div class="row">'+facts.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'<a id="drill" href="#transactions">See flows →</a></div>'+detail;
- el('drill').onclick=()=>{el('kind').value='Contributions and withdrawals';el('period').value=String(year);ledger()};
+ el('drill').onclick=()=>{chooseTypes('contribution','withdrawal');el('period').value=String(year);ledger()};
  el('returnColumn').textContent=method;
  el('annual').innerHTML=rows.slice().reverse().map(t=>'<tr><td>'+t.year+(t.year===history.latest.year?' YTD':'')+'</td><td>'+money(t.opening)+'</td><td>'+signed(t.flow)+'</td><td>'+signed(t.gain)+'</td><td>'+money(t.closing)+'</td><td class="'+(t.rate===null?'':t.rate<0?'down':'up')+'">'+returnText(t.rate)+'</td></tr>').join('');
  const rateCell=n=>n===null?'':n.toFixed(4);
@@ -1661,28 +1700,146 @@ function exportRows(name,rows){
  const a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function activityPicker(apply) {
+  const dialog = document.getElementById('typeDialog');
+  const trigger = document.getElementById('kind');
+  const chosen = document.getElementById('chosenTypes');
+  const clear = document.getElementById('clearTypes');
+  const submit = document.getElementById('applyTypes');
+  const boxes = [...dialog.querySelectorAll('input')];
+  const checked = () => boxes.filter(box => box.checked);
+  function update() {
+    const selection = checked();
+    const count = (selection.length ? selection : boxes).reduce((n, box) =>
+      n + Number(box.parentNode.querySelector('small').textContent), 0);
+    clear.disabled = !selection.length;
+    submit.textContent = 'Show ' + count.toLocaleString('en-CA') + (count === 1 ? ' entry' : ' entries');
+    for (const box of boxes) box.disabled = !box.checked && box.parentNode.querySelector('small').textContent === '0';
+  }
+  function render() {
+    const selection = checked();
+    chosen.replaceChildren();
+    trigger.setAttribute('aria-label', selection.length ? 'Activity types, ' + selection.length + ' selected' : 'Activity types, all activity');
+    trigger.textContent = selection.length ? selection.length + (selection.length === 1 ? ' activity type' : ' activity types') : 'All activity';
+    for (const box of selection) {
+      const label = box.parentNode.querySelector('span').textContent;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label + ' ×';
+      button.setAttribute('aria-label', 'Remove ' + label);
+      button.onclick = () => { box.checked = false; apply(); };
+      chosen.append(button);
+    }
+    if (selection.length > 1) {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'reset-types';
+      reset.textContent = 'Clear types';
+      reset.onclick = () => { boxes.forEach(box => box.checked = false); apply(); };
+      chosen.append(reset);
+    }
+  }
+  trigger.onclick = () => {
+    for (const box of boxes) box.defaultChecked = box.checked;
+    update();
+    dialog.showModal();
+  };
+  dialog.onchange = update;
+  dialog.setAttribute('closedby', 'any');
+  clear.onclick = () => { boxes.forEach(box => box.checked = false); update(); };
+  document.getElementById('cancelTypes').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    for (const box of boxes) box.checked = box.defaultChecked;
+    update();
+  };
+  submit.onclick = () => {
+    for (const box of boxes) box.defaultChecked = box.checked;
+    dialog.close();
+    apply();
+  };
+  render();
+  return render;
+}
+const activityGroups={
+ "Cash flows and trades": {
+  "contribution": "Contributions",
+  "withdrawal": "Withdrawals",
+  "buy": "Buys",
+  "sell": "Sells"
+ },
+ "Income": {
+  "dividend": "Dividends and distributions",
+  "reinvestment": "Dividend reinvestments",
+  "lending": "Securities lending income",
+  "interest": "Interest"
+ },
+ "Transfers and currency": {
+  "transfer": "Transfers",
+  "journal": "Journals",
+  "fx": "Currency conversions"
+ },
+ "Other activity": {
+  "fee": "Fees and rebates",
+  "other": "Other"
+ }
+};
+el('typeDialog').querySelector('.type-groups').innerHTML=Object.entries(activityGroups).map(([group,options])=>
+ '<fieldset><legend>'+group+'</legend>'+Object.entries(options).map(([key,label])=>
+ '<label><input type="checkbox" name="category" value="'+key+'"><span>'+label+'</span><small>0</small></label>').join('')+'</fieldset>').join('');
+const activityBoxes=[...el('typeDialog').querySelectorAll('input')];
+const renderTypes=activityPicker(ledger);
+function chooseTypes(...types){
+ for(const box of activityBoxes)box.checked=types.includes(box.value);
+ el('security').value='';
+}
+function activityCategory(f,account){
+ if(f.savenTransfer&&!account)return 'transfer';
+ if(!f.type||f.savenTransfer)return f.amount<0?'withdrawal':'contribution';
+ return ({Buy:'buy',Sell:'sell',Dividend:'dividend',Reinvestment:'reinvestment',Interest:'interest',
+   Journal:'journal','Securities lending income':'lending','Currency conversion':'fx',Transfer:'transfer',Fee:'fee'})[f.type]||'other';
+}
 const otherActivity=[
- {year:2027,day:5,account:2,type:'Dividend',amount:84.31},
- {year:2027,day:12,account:savings.id,type:'Interest',amount:32.78}
+ {year:2027,day:5,account:2,type:'Dividend',symbol:'VTI',amount:84.31},
+ {year:2027,day:6,account:2,type:'Reinvestment',symbol:'VTI',qty:0.2,price:249,currency:'USD',rate:1.4,fee:0,amount:-69.72},
+ {year:2027,day:8,account:1,type:'Dividend',symbol:'VCN',amount:21.34},
+ {year:2027,day:10,account:1,type:'Securities lending income',amount:2.54},
+ {year:2027,day:12,account:savings.id,type:'Interest',amount:32.78},
+ {year:2026,day:14,account:1,type:'Fee',amount:-10},
+ {year:2026,day:14,account:1,type:'Journal',symbol:'DLR.TO',qty:100,amount:0},
+ {year:2026,day:10,account:2,type:'Currency conversion',amount:140},
+ {year:2026,day:10,account:2,type:'Currency conversion',amount:-140,currency:'USD',rate:1.4},
+ {year:2026,day:8,account:2,type:'Transfer',amount:1200}
 ];
 function ledger(){
  const section=el('transactions');
  if(!section.hidden)section.style.minHeight=Math.max(0,innerHeight-section.getBoundingClientRect().top)+'px';
  const raw=location.hash==='#brokerRecords';
- el('savenImport').hidden=el('kind').hidden=raw;
+ el('savenImport').hidden=raw;
  el('activityTitle').textContent=raw?'Original Questrade records':'Activity';
  el('activityAction').href=raw?'#transactions':'#imports';
  el('activityAction').textContent=raw?'View all activity →':'Import Questrade history';
- const n=Number(el('filter').value),y=+el('period').value,kind=el('kind').value;
+ const n=Number(el('filter').value),y=+el('period').value,security=el('security').value;
  el('activityGap').hidden=!(gap&&(!n||n===2)&&(!y||y===2027));
- const brokerEvents=[...securityEntries,...conversionEvents()];
- const all=[...flows,...otherActivity,...brokerEvents];
- const activity=raw?all.filter(f=>f.account!==savings.id&&f.source!=='Issuer'&&!f.source?.includes('pending')):{
-   'All activity':all,
-   'Contributions and withdrawals':flows.filter(f=>n||!f.savenTransfer),
-   'Buys and sells':brokerEvents.filter(f=>['Buy','Sell'].includes(f.type))
- }[kind];
- const selected=activity.filter(f=>(!y||f.year===y)&&(!n||n===f.account))
+ const all=[...flows,...otherActivity,...securityEntries,...conversionEvents()];
+ const activity=raw?all.filter(f=>f.account!==savings.id&&f.source!=='Issuer'&&!f.source?.includes('pending')):all;
+ const types=activityBoxes.filter(b=>b.checked).map(b=>b.value);
+ const scoped=activity.filter(f=>(!y||f.year===y)&&(!n||n===f.account));
+ const matches=f=>!security||f.symbol===security;
+ const available=new Set(activity.map(f=>activityCategory(f,n)));
+ for(const box of activityBoxes){
+   const count=scoped.filter(f=>matches(f)&&activityCategory(f,n)===box.value).length;
+   box.parentNode.hidden=!available.has(box.value)&&!box.checked;
+   box.parentNode.querySelector('small').textContent=count;
+ }
+ for(const group of el('typeDialog').querySelectorAll('fieldset'))group.hidden=!group.querySelector('label:not([hidden])');
+ renderTypes();
+ const filtered=scoped.filter(f=>!types.length||types.includes(activityCategory(f,n)));
+ const symbols=new Set(filtered.map(f=>f.symbol).filter(Boolean));
+ if(security)symbols.add(security);
+ el('security').replaceChildren(new Option('All securities',''),...[...symbols].sort().map(s=>new Option(s,s)));
+ el('security').value=security;
+ el('security').disabled=!symbols.size;
+ const selected=filtered.filter(matches)
    .sort((a,b)=>(b.date||flowDay(b)).localeCompare(a.date||flowDay(a)));
  const source=f=>raw?'Questrade':f.source||(f.savenTransfer&&f.account===linked.id&&(received||evidenceStep===0)?'Cash · provisional':null)||(f.account===savings.id?'Saven':f.year===2027?'Broker':'Tracker');
  const type=f=>f.type||(f.amount<0?'Withdrawal':'Contribution');
@@ -1693,19 +1850,20 @@ function ledger(){
    const title=f.type==='Sell'&&account.taxable?'<a href="#sale-'+f.id+'">'+label+'</a>':label;
    const native=v=>(f.currency==='USD'?'US':'')+dollars(v);
    return '<tr><td>'+(f.date||flowDay(f))+'</td><td>'+account.name+'</td><td><b>'+title+'</b></td>'+
-     cell('Units',f.qty||null)+cell('Price',f.qty?native(f.price):null)+cell('Fee',f.qty?native(f.fee):null)+
+     cell('Units',f.qty||null)+cell('Price',f.qty&&f.price!=null?native(f.price):null)+cell('Fee',f.qty&&f.fee!=null?native(f.fee):null)+
      cell('CAD',signed(f.amount))+'<td>'+source(f)+'</td></tr>';
- }).join('')||'<tr><td colspan="8">No matching activity.</td></tr>';
+ }).join('')||'<tr><td colspan="8">No matching activity. <button id="resetActivity">Clear all filters</button></td></tr>';
+ if(!selected.length)el('resetActivity').onclick=()=>{chooseTypes();el('period').value='0';setScope(0)};
  const net=records(n).filter(r=>!y||r.year===y).reduce((sum,r)=>sum+r.flow,0);
  const count=selected.length+(selected.length===1?' entry':' entries');
- el('net').textContent=raw||kind==='Buys and sells'?count:count+' · Net contributions '+signed(net);
+ el('net').textContent=raw||security||(types.length&&!(types.length===2&&types.includes('contribution')&&types.includes('withdrawal')))?count:count+' · Net contributions '+signed(net);
  el('activityCsv').disabled=!selected.length;
  el('activityCsv').onclick=()=>exportRows('activity-'+(y||'all'),[
    ['Transaction date','Settlement date','Account','Source','Type','Symbol','Units','Currency','Unit price','Fee','CAD rate','Net CAD'],
-   ...selected.map(f=>[f.date||flowDay(f),f.settlement||'',currentAccount(f.account).label,source(f),type(f),f.symbol||'',f.qty||'',f.currency||'CAD',f.qty?f.price:'',f.fee??'',f.rate??1,f.amount.toFixed(2)])
+   ...selected.map(f=>[f.date||flowDay(f),f.settlement||'',currentAccount(f.account).label,source(f),type(f),f.symbol||'',f.qty||'',f.currency||'CAD',f.qty?f.price??'':'',f.fee??'',f.rate??1,f.amount.toFixed(2)])
  ]);
 }
-el('period').onchange=el('kind').onchange=ledger;
+el('period').onchange=el('security').onchange=ledger;
 const gap=example==='gap';
 function coverage(){
  el('activityLink').textContent=gap?'Check activity gap →':'Jan 15, 2:00 pm →';
@@ -2675,7 +2833,7 @@ function taxReport(){
  el('sourceTrades').onclick=()=>{
    const tradeYears=new Set(sales.map(t=>t.year));
    el('period').value=tradeYears.size===1?sales[0].year:0;
-   el('kind').value='All activity';
+   chooseTypes();
    setScope(owner.id);
  };
  el('taxPrint').onclick=()=>{
@@ -3036,7 +3194,7 @@ function navigate(){
  const section=anchor?.closest('main section')||el('overview');
  if(anchor===el('brokerRecords')){
    el('period').value='0';
-   el('kind').value='All activity';
+   chooseTypes();
    setScope(0);
  }else if(section.id==='transactions')ledger();
  document.querySelectorAll('main section').forEach(s=>s.hidden=s!==section);

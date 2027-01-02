@@ -126,21 +126,31 @@ def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts()
         assert buy["Transaction date"] == "2025-12-31"
         assert buy["Settlement date"] == "2026-01-02"
         assert buy["Currency"] == "USD" and buy["Amount CAD"] == ""
-        original = export("kind=broker&account=3")
-        assert original[0]["Activity type"] == "Dividends"
+        (original,) = export("kind=broker&account=3&category=withdrawal")
         combined = export("account=3&year=2026")
         assert [row["Activity type"] for row in combined] == [
+            "Dividend reinvestment",
             "Dividends",
             "Withdrawal",
             "Trades",
         ]
         assert (
-            combined[1]["Source"] == "Tracker" and combined[1]["Amount CAD"] == "-900"
+            combined[2]["Source"] == "Tracker" and combined[2]["Amount CAD"] == "-900"
         )
-        assert original[1]["Transaction date"] == "2026-04-07"
-        assert combined[1]["Transaction date"] == "2026-04-05"
+        assert original["Transaction date"] == "2026-04-07"
+        assert combined[2]["Transaction date"] == "2026-04-05"
         assert (
-            "3 entries · Net contributions −$900.00"
+            export("category=dividend&category=reinvestment&security=NTH")
+            == combined[:2]
+        )
+        assert export("category=sell&security=NTH") == [sale]
+        assert export("category=dividend&account=2") == []
+        assert len(export("category=journal")) == 2
+        assert len(export("category=lending")) == 1
+        assert len(export("category=other&year=0")) == 1
+        assert client.get("/transactions?category=unknown").status_code == 422
+        assert (
+            "4 entries · Net contributions −$900.00"
             in client.get("/transactions?account=3&year=2026").text
         )
         assert export("kind=trades&account=2")[0]["Amount CAD"] == "-1000"

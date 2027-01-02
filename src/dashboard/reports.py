@@ -19,6 +19,53 @@ from src.dashboard.closed_years import (
 )
 from src.dashboard.performance import performance, time_weighted_return
 
+ACTIVITY_TYPES = {
+    "Cash flows and trades": {
+        "contribution": "Contributions",
+        "withdrawal": "Withdrawals",
+        "buy": "Buys",
+        "sell": "Sells",
+    },
+    "Income": {
+        "dividend": "Dividends and distributions",
+        "reinvestment": "Dividend reinvestments",
+        "lending": "Securities lending income",
+        "interest": "Interest",
+    },
+    "Transfers and currency": {
+        "transfer": "Transfers",
+        "journal": "Journals",
+        "fx": "Currency conversions",
+    },
+    "Other activity": {"fee": "Fees and rebates", "other": "Other"},
+}
+TYPE_LABELS = {
+    key: label for group in ACTIVITY_TYPES.values() for key, label in group.items()
+}
+PRESETS = {"flows": {"contribution", "withdrawal"}, "trades": {"buy", "sell"}}
+ACTIVITY_LABELS = {"journal": "Journal", "lending": "Securities lending income"}
+
+
+def activity_category(row):
+    if row["trade"]:
+        return row["action"].lower()
+    if row["activity_type"] == "Other":
+        description = row["description"].upper()
+        if row["action"] == "BRW" and "JOURNAL" in description:
+            return "journal"
+        if row["action"] == "LFJ" and "SECURITIES LENDING" in description:
+            return "lending"
+    return {
+        "Deposits": "contribution",
+        "Withdrawals": "withdrawal",
+        "Dividends": "dividend",
+        "Dividend reinvestment": "reinvestment",
+        "Interest": "interest",
+        "Fees and rebates": "fee",
+        "Transfers": "transfer",
+        "FX conversion": "fx",
+    }.get(row["activity_type"], "other")
+
 
 def _compound(rates, years):
     if years <= 0 or None in rates:
@@ -275,54 +322,32 @@ class Reports:
             zero=4 + high * scale,
         )
 
-    def transactions(self, account, year, kind):
-        """Keep the broker evidence out of the independently verified flow totals."""
-        entries = self.entries(account)
-        years = {day.year for day, *_ in entries}
-        rows = []
-        net = None
+    def _ledger(self, raw):
+        """Merge historical sources before filtering so credits cannot reappear."""
         flows = Counter()
-        if kind in ("all", "flows"):
-            net = Decimal(0)
-            for day, key, source_row, amount in reversed(entries):
-                if year and day.year != year:
-                    continue
-                net += amount
+        if not raw:
+            for day, key, source_row, amount in reversed(self.entries(0)):
                 flows[key, day, amount] += 1
-                rows.append(
-                    {
-                        "day": day,
-                        "account": self.accounts[key],
-                        "net": amount,
-                        "currency": "CAD",
-                        "activity_type": "Withdrawal" if amount < 0 else "Contribution",
-                        "source": "Tracker",
-                        "source_row": source_row,
-                    }
-                )
-        for item in self.accounts.values():
-            if not account or item.key == account:
-                years.update(self.history[item.name].balances)
+                category = "withdrawal" if amount < 0 else "contribution"
+                yield {
+                    "day": day,
+                    "account": self.accounts[key],
+                    "net": amount,
+                    "currency": "CAD",
+                    "activity_type": category.capitalize(),
+                    "category": category,
+                    "source": "Tracker",
+                    "source_row": source_row,
+                }
         for row in self.activity:
-            key, day = row["account_id"], row["day"]
-            if account and account != key:
-                continue
-            years.add(day.year)
-            if year and day.year != year:
-                continue
-            if kind == "flows" or (kind == "trades" and not row["trade"]):
-                continue
-            if kind == "all":
-                # Closed years use the verified CAD flows, including education grants.
-                if (
-                    row["activity_type"] in ("Deposits", "Withdrawals")
-                    or row["action"] == "GRT"
-                ):
+            category = activity_category(row)
+            if not raw:
+                if category in PRESETS["flows"] or row["action"] == "GRT":
                     continue
-                # A referral credit can also be a recorded contribution. Preserve excess copies.
-                match = key, day, row["net"]
+                # A referral credit can be a recorded contribution. Preserve excess copies.
+                match = row["account_id"], row["day"], row["net"]
                 if (
-                    row["activity_type"] == "Fees and rebates"
+                    category == "fee"
                     and row["currency"] == "CAD"
                     and row["description"].strip().upper()
                     in ("REFERRAL REWARD", "REFERRER REWARD")
@@ -330,9 +355,59 @@ class Reports:
                 ):
                     flows[match] -= 1
                     continue
-            rows.append({**row, "account": self.accounts[key], "source": "Questrade"})
-        if kind == "all":
-            rows.sort(key=lambda row: row["day"], reverse=True)
+            yield {
+                **row,
+                "category": category,
+                "account": self.accounts[row["account_id"]],
+                "source": "Questrade",
+            }
+
+    def transactions(self, account, year, kind, categories=(), security=""):
+        """Match any selected activity type and all the other selected filters."""
+        selected = set(categories) or PRESETS.get(kind, set())
+        raw = kind == "broker"
+        if not raw:
+            kind = next(
+                (key for key, group in PRESETS.items() if selected == group), "all"
+            )
+        years = {
+            y for a in self.accounts.values() for y in self.history[a.name].balances
+        }
+        rows = []
+        available = set()
+        for row in self._ledger(raw):
+            available.add(row["category"])
+            years.add(row["day"].year)
+            if account and account != row["account"].key:
+                continue
+            if year and year != row["day"].year:
+                continue
+            rows.append(row)
+
+        # Each picker counts matches under the other filters, independently of its own choices.
+        counts = Counter(
+            row["category"]
+            for row in rows
+            if not security or row.get("symbol") == security
+        )
+        if selected:
+            rows = [row for row in rows if row["category"] in selected]
+        symbols = {row["symbol"] for row in rows if row.get("symbol")}
+        if security:
+            rows = [row for row in rows if row.get("symbol") == security]
+            symbols.add(security)
+        rows.sort(key=lambda row: row["day"], reverse=True)
+        for row in rows:
+            row["label"] = (
+                row["action"].capitalize()
+                if row.get("trade")
+                else ACTIVITY_LABELS.get(row["category"], row["activity_type"])
+            )
+        net = None
+        if not raw and not security and (not selected or kind == "flows"):
+            net = sum(
+                (row["net"] for row in rows if row["source"] == "Tracker"), Decimal(0)
+            )
         return {
             "accounts": self.accounts.values(),
             "account": account,
@@ -341,6 +416,12 @@ class Reports:
             "years": sorted(years, reverse=True),
             "through": self.through,
             "kind": kind,
+            "categories": sorted(selected),
+            "groups": ACTIVITY_TYPES,
+            "available": available | selected,
+            "counts": counts,
+            "symbols": sorted(symbols),
+            "security": security,
             "rows": rows,
             "gaps": [
                 span.account.name
@@ -483,6 +564,18 @@ def seed_demo(engine):
              "-12", "27.15", "325.80", "-1", "324.80", "CAD", "10001010", "Trades", "Individual TFSA"),
             ("2026-07-15", "2026-07-15", "", "NTH", "North fund distribution",
              "0", "0", "35", "0", "35", "USD", "30003030", "Dividends", "Individual margin"),
+            ("2026-07-16", "2026-07-16", "REI", "NTH", "North fund reinvestment",
+             "1", "34", "-34", "0", "-34", "USD", "30003030", "Dividend reinvestment", "Individual margin"),
+            ("2026-07-10", "2026-07-10", "DIV", "ACME", "Acme dividend",
+             "0", "0", "12", "0", "12", "CAD", "10001010", "Dividends", "Individual TFSA"),
+            ("2026-06-30", "2026-06-30", "LFJ", "", "Securities lending payment",
+             "0", "0", "2.41", "0", "2.41", "CAD", "10001010", "Other", "Individual TFSA"),
+            ("2026-05-15", "2026-05-15", "BRW", "ACME", "Journal position to USD",
+             "-5", "0", "0", "0", "0", "CAD", "10001010", "Other", "Individual TFSA"),
+            ("2026-05-15", "2026-05-15", "BRW", "ACME", "Journal position from CAD",
+             "5", "0", "0", "0", "0", "USD", "10001010", "Other", "Individual TFSA"),
+            ("2026-05-15", "2026-05-15", "FCH", "", "Journal fee",
+             "0", "0", "-10", "0", "-10", "CAD", "10001010", "Fees and rebates", "Individual TFSA"),
             ("2026-04-07", "2026-04-07", "EFT", "", "Withdrawal",
              "0", "0", "-900", "0", "-900", "CAD", "30003030", "Withdrawals", "Individual margin"),
             ("2026-04-06", "2026-04-06", "CON", "", "Contribution",
@@ -498,6 +591,16 @@ def seed_demo(engine):
              "30", "40", "-1200", "0", "-1200", "USD", "30003030", "Trades", "Individual margin"),
             ("2025-06-09", "2025-06-10", "Buy", "ACME", "Acme equity",
              "5", "19", "-95", "0", "-95", "CAD", "10001010", "Trades", "Individual TFSA"),
+            ("2025-06-01", "2025-06-01", "FXT", "", "Conversion",
+             "0", "0", "-135", "0", "-135", "CAD", "20002020", "FX conversion", "Individual RRSP"),
+            ("2025-06-01", "2025-06-01", "FXT", "", "Conversion",
+             "0", "0", "100", "0", "100", "USD", "20002020", "FX conversion", "Individual RRSP"),
+            ("2025-05-01", "2025-05-01", "", "", "Interest",
+             "0", "0", "3.20", "0", "3.20", "CAD", "20002020", "Interest", "Individual RRSP"),
+            ("2025-02-03", "2025-02-03", "TFI", "", "Portfolio transfer",
+             "0", "0", "2000", "0", "2000", "CAD", "20002020", "Transfers", "Individual RRSP"),
+            ("2025-01-09", "2025-01-09", "CBR", "", "Account record",
+             "0", "0", "0", "0", "0", "CAD", "20002020", "Other", "Individual RRSP"),
         ])])
         # fmt: on
     # Fictional marks before this seed's April 5 flows and CAD total returns.
