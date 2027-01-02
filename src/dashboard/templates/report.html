@@ -231,11 +231,7 @@
    {% if kind=='flows' %}
    <td>{{ 'Withdrawal' if r.net<0 else 'Contribution' }}</td>
    {% else %}
-   <td><details>
-    <summary>{{ r.action|capitalize if r.trade else r.activity_type }}{% if r.symbol %} · {{ r.symbol }}{% endif %}</summary>
-    <p>{{ r.description }}</p>
-    <p>Gross · {{ r.gross|money(r.currency) }}<br>Action · {{ r.action or '—' }}<br>Activities · Row {{ r.source_row }}</p>
-   </details></td>
+   <td>{{ r.action|capitalize if r.trade else r.activity_type }}{% if r.symbol %} · {{ r.symbol }}{% endif %}</td>
    {% endif %}
    {% if r.quantity %}
    <td data-field="Units">{{ r.quantity|compact }}</td>

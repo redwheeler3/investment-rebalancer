@@ -125,9 +125,7 @@ summary{color:var(--teal);cursor:pointer;font-weight:600;padding:5px 0}
 details p,summary{font-size:13px}
 .coverage summary{font-size:18px;color:var(--ink)}
 .coverage .row{padding:9px 0;border-bottom:1px solid var(--line);gap:4px}
-.flows details{margin:0}
-.flows summary{font-size:inherit}
-.flows details p{white-space:normal;max-width:26ch;overflow-wrap:anywhere;font-weight:400}
+.flows td:nth-child(3){font-weight:600}
 .flows td,.flows th{padding:8px 7px}
 .comparisons{display:grid;grid-template-columns:auto repeat(6,1fr);font-size:14px}
 .comparisons>div{display:grid;grid-template-rows:auto repeat(3,40px);align-items:center;text-align:right}
@@ -201,7 +199,7 @@ details p,summary{font-size:13px}
  .flows thead{display:none}
  .flows tr td:first-child{grid-row:1;grid-column:2;text-align:right;color:var(--muted)}
  .flows tr td:nth-child(2){grid-column:1/-1;grid-row:2}
- .flows tr td:nth-child(3){grid-area:1/1;font-weight:600}
+ .flows tr td:nth-child(3){grid-area:1/1}
  .flows .missing{display:none}
  .flows tr td:nth-child(4){grid-area:3/1;text-align:left}
  .flows tr td:nth-child(5){grid-area:3/2}
