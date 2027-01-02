@@ -113,6 +113,29 @@ def test_all_activity_preserves_extra_rewards_and_excludes_broker_grants():
     assert len(reports.transactions(key, day.year, "broker")["rows"]) == 3
 
 
+def test_other_keeps_beneficiary_and_unrecognized_records_visible():
+    engine = open_database()
+    try:
+        web.seed_demo(engine)
+        reports = web.Reports.load(engine)
+    finally:
+        engine.dispose()
+    (record,) = (row for row in reports.activity if row["action"] == "CBR")
+    record.update(account_type="Individual RESP", description="BENE: Example")
+    reports.activity.append(dict(record, action="UNKNOWN", source_row=999))
+    for kind in ("all", "broker"):
+        view = reports.transactions(0, 0, kind, ["other"])
+        assert [row["label"] for row in view["rows"]] == [
+            "Other · RESP beneficiary",
+            "Other",
+        ]
+        assert view["counts"]["other"] == 2
+        saved = csv.DictReader(
+            web.csv_report("transactions", view).body.decode().splitlines()
+        )
+        assert [row["Action"] for row in saved] == ["CBR", "UNKNOWN"]
+
+
 def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts():
     with TestClient(web.create_app(demo=True), base_url=ORIGIN) as client:
 
@@ -147,7 +170,6 @@ def test_exported_trades_use_trade_year_and_keep_settlement_and_native_amounts()
         assert export("category=dividend&account=2") == []
         assert len(export("category=journal")) == 2
         assert len(export("category=lending")) == 1
-        assert len(export("category=other&year=0")) == 1
         assert client.get("/transactions?category=unknown").status_code == 422
         assert (
             "4 entries · Net contributions −$900.00"

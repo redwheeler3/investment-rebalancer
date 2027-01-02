@@ -403,6 +403,13 @@ class Reports:
                 if row.get("trade")
                 else ACTIVITY_LABELS.get(row["category"], row["activity_type"])
             )
+            if (
+                row["activity_type"] == "Other"
+                and row["action"] == "CBR"
+                and "RESP" in row["account_type"].upper().split()
+                and row["description"].strip().upper().startswith("BENE:")
+            ):
+                row["label"] = "Other · RESP beneficiary"
         net = None
         if not raw and not security and (not selected or kind == "flows"):
             net = sum(
