@@ -738,6 +738,24 @@ writer re-encrypts the complete file on save. Monitor its size during the
 transition. Retire this storage path once the hosted database has imported
 and verified the records and owns collection.
 
+### SQLite handoff
+
+The [rehearsal](../README.md#dashboard-development) uses the same Alembic
+migration and importer as the persistent database path. Each broker account
+has a stable internal ID and a textual account number. Reads, day revisions
+and their ordered activity rows are separate so even a disputed empty day
+retains the prior accepted entries. The `current_activity` view exposes
+the latest accepted rows and indicates a pending dispute. Monetary fields
+use decimal text. Valuations preserve the input positions, currencies,
+transfer adjustments and strategy at observation time.
+
+Each import checks that the earlier journal prefix still matches the saved
+checkpoint. New observations, account mappings and the checkpoint commit in
+one transaction after verification. A shorter or changed prefix, invalid
+valuation or discrepancy in accepted activity aborts the transaction. The
+checkpoint belongs to the scheduled journal only. Other data sources need
+their own evidence and overlap checks.
+
 ---
 
 ## File Responsibilities

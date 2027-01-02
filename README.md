@@ -685,6 +685,36 @@ private state repository. Keep the final publication step enabled on successful
 and failed runs. Confirm both collection and publication before relying on
 coverage. See [collection behaviour](docs/architecture.md#dashboard-history-capture).
 
+### Dashboard development
+
+The dashboard uses SQLite, SQLAlchemy and Alembic. The scheduled collector
+uses the console dependencies only. To set up the complete test environment
+from the repo root on Windows, run these commands.
+
+~~~powershell
+uv venv .venv
+uv pip install --python .venv/Scripts/python.exe -r requirements-dashboard.txt
+./test.ps1
+~~~
+
+The tests use synthetic data. The optional SOPS integration tests require
+`RUN_SOPS_INTEGRATION=1`, `SOPS_EXECUTABLE` and `AGE_KEYGEN_EXECUTABLE`.
+They generate disposable keys. On other platforms use the same requirements
+with your virtual environment and run `python -m pytest tests`.
+
+**Private handoff rehearsal.** With a current private checkout, SOPS access
+and `REBALANCER_STATE_DIR` configured, run the following command.
+
+~~~powershell
+./.venv/Scripts/python.exe -B -m src.dashboard.import_history
+~~~
+
+This reads the encrypted journal, migrates a fresh in-memory database, imports
+and verifies each accepted activity, then repeats the import. Only aggregate
+counts are printed. It leaves no database file and never requests a broker
+token, updates the journal or changes the scheduler. The rehearsal verifies
+the supplied journal. An uncovered interval or dispute still needs resolution.
+
 ---
 
 ## Tactical defensive deployment

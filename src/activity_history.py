@@ -29,14 +29,14 @@ class ActivityGap(RuntimeError):
     """One or more intervals remain unresolved after saving successful reads."""
 
 
-def _timestamp(value):
+def broker_timestamp(value):
     result = datetime.fromisoformat(value)
     if result.utcoffset() is None:
         raise ValueError("Broker timestamp has no offset.")
     return result
 
 
-def _activity(row):
+def normalize_activity(row):
     """Keep broker business fields only. Numeric spelling cannot identify a fill."""
     if not isinstance(row, dict) or row.get("currency") not in ("CAD", "USD"):
         raise ValueError("Invalid broker activity.")
@@ -48,7 +48,7 @@ def _activity(row):
         item[key] = value
     item["currency"] = row["currency"]
     for key in ("transactionDate", "tradeDate", "settlementDate"):
-        stamp = _timestamp(row[key])
+        stamp = broker_timestamp(row[key])
         item[key] = stamp.astimezone(UTC).isoformat()
     symbol_id = row["symbolId"]
     if type(symbol_id) is not int or not 0 <= symbol_id < 2**64:
@@ -100,6 +100,21 @@ def _counts(rows):
     return Counter(json.dumps(row, sort_keys=True) for row in rows)
 
 
+def verify_valuation(event):
+    """Check a captured valuation before either encrypted or SQLite storage."""
+    stamp = broker_timestamp(event["as_of"])
+    if event["date"] != household_date(stamp).isoformat():
+        raise ValueError("Incorrect valuation reporting day.")
+    total = sum(Decimal(str(a["value_cad"])) for a in event["accounts"].values())
+    total += sum(Decimal(str(b["balance_cad"])) for b in event["external"].values())
+    total += sum(
+        Decimal(str(t["in_transit_cad"])) - Decimal(str(t["source_offset_cad"]))
+        for t in event["transfers"]
+    )
+    if abs(total - Decimal(str(event["total_cad"]))) > Decimal("0.005"):
+        raise ValueError("Account valuations do not reconcile to household value.")
+
+
 class ActivityHistory:
     """Materialize the accepted activity for replay without discarding revisions."""
 
@@ -116,8 +131,13 @@ class ActivityHistory:
             self._content = read_encrypted_text(path)
             if not self._content.endswith("\n"):
                 raise ValueError("Incomplete history journal.")
-            for line in self._content.splitlines():
-                self._apply(json.loads(line))
+            for event in self.events():
+                self._apply(event)
+
+    def events(self):
+        """Replay durable observations in source order, including failed reads."""
+        for line in self._content.splitlines():
+            yield json.loads(line)
 
     def first_uncovered(self, account):
         """First Toronto day lacking a complete, undisputed observation."""
@@ -132,7 +152,7 @@ class ActivityHistory:
         if event["kind"] != "activity":
             raise ValueError("Unknown history record.")
         account = event["account"]
-        start, end = _timestamp(event["start"]), _timestamp(event["end"])
+        start, end = broker_timestamp(event["start"]), broker_timestamp(event["end"])
         self.first[account] = min(start.date(), self.first.get(account, start.date()))
         if event["status"] != "ok":
             return
@@ -150,6 +170,8 @@ class ActivityHistory:
             self.complete[account].discard(day)
 
     def _append(self, event):
+        if event["kind"] == "valuation":
+            verify_valuation(event)
         line = json.dumps(event, separators=(",", ":"), allow_nan=False)
         self._apply(event)
         self._pending.append(line)
@@ -165,8 +187,8 @@ class ActivityHistory:
     def _compare(self, number, rows, start, end):
         observed = defaultdict(list)
         for raw in rows:
-            item = _activity(raw)
-            posted = _timestamp(item["transactionDate"])
+            item = normalize_activity(raw)
+            posted = broker_timestamp(item["transactionDate"])
             if not start <= posted <= end:
                 raise ValueError("Posting outside the requested interval.")
             observed[posted.astimezone(BROKER_ZONE).date()].append(item)
@@ -283,11 +305,6 @@ class ActivityHistory:
             }
         external = {key: asdict(b) for key, b in portfolio.external_balances.items()}
         transfers = [asdict(t) for t in portfolio.transfer_progress]
-        total = sum(a["value_cad"] for a in accounts.values())
-        total += sum(b["balance_cad"] for b in external.values())
-        total += sum(t["in_transit_cad"] - t["source_offset_cad"] for t in transfers)
-        if abs(total - portfolio.total_value_cad) > 0.005:
-            raise ValueError("Account valuations do not reconcile to household value.")
         self._append(
             {
                 "kind": "valuation",

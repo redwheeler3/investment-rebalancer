@@ -278,6 +278,8 @@ SQLite holds the versioned portfolio configuration. New households set up their 
 
 The [workflow template](../templates/private-state-repo/portfolio_sync.yml) runs at 10:00 and 22:00 UTC. Preserve both runs through the transition. The default [scheduled sync](../main.py) records household values and selectively consults activities for transfers and redemption eligibility. The [opt-in collector](architecture.md#dashboard-history-capture) adds all-account activity and reconciled valuations to the same writer. Import its encrypted journal and compare accepted rows, unresolved revisions and interval coverage before the [hosted handoff](#retiring-the-private-state-repository). A code deployment alone does not establish live coverage.
 
+Use the [SQLite handoff rehearsal](architecture.md#sqlite-handoff) to verify the encrypted journal before cutover. Keep the private workflow authoritative throughout rehearsals. Verify a second import adds zero records and a failed import leaves the last verified database intact.
+
 [Questrade's activities reference](https://www.questrade.com/api/documentation/rest-operations/account-calls/accounts-id-activities) limits one request to **31 days**. Its [REST overview](https://www.questrade.com/api) describes 16 months of account data generally. The endpoint does not guarantee that lookback for every activity. Do not use either number as an expiry deadline. Establish actual retrievable coverage against known statement rows during rollout.
 
 ### Every scheduled run
@@ -460,7 +462,7 @@ Use the same application, calculation code and database migrations locally and o
 
 Validate the result on Fly, transfer it privately and clean up temporary copies. Keep the verified snapshot and a separate disposable working database in private, access-restricted storage outside the checkout, build context and synced folders. Protect both at rest. Reject incompatible or incomplete snapshots without replacing a working copy. Keep financial data out of test output, screenshots, commits and CI. Local changes never flow back to production.
 
-**Proposed PowerShell workflow**
+**PowerShell workflow** · [Test setup](../README.md#dashboard-development). The remaining development and deployment commands describe the planned hosted workflow.
 
 | Command | Behaviour |
 | --- | --- |

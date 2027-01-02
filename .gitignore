@@ -23,3 +23,8 @@ Thumbs.db
 
 # Local temporary working files
 temp/
+
+# Local dashboard databases and their journals
+*.sqlite*
+*.db
+*.db-*

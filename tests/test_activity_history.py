@@ -19,19 +19,6 @@ NOW = datetime(2027, 3, 19, 14, tzinfo=BROKER_ZONE)
 START = NOW.date() - timedelta(days=29)
 
 
-@pytest.fixture
-def journal(tmp_path, monkeypatch):
-    storage = {}
-
-    def write(path, content):
-        path.write_bytes(b"encrypted placeholder")
-        storage[path] = content
-
-    monkeypatch.setattr(history, "write_encrypted_text", write)
-    monkeypatch.setattr(history, "read_encrypted_text", storage.__getitem__)
-    return history.ActivityHistory(tmp_path / "history.jsonl")
-
-
 def client(*numbers):
     broker = Mock()
     broker.get_accounts.return_value = [{"number": n} for n in numbers]
