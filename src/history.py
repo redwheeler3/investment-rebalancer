@@ -10,7 +10,6 @@ the highest intraday value.
 import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-
 from zoneinfo import ZoneInfo
 
 from src.encrypted_state import read_encrypted_text, write_encrypted_text
@@ -56,7 +55,7 @@ def record_value(total_value_cad: float, *, as_of: date | None = None) -> None:
         total_value_cad: Current total portfolio value in CAD.
     """
     today = (as_of or household_date()).isoformat()
-    history = _load_history()
+    history = load_recorded_values()
 
     rounded_value = round(total_value_cad, 2)
 
@@ -93,7 +92,7 @@ def get_all_time_high(
     Returns:
         AllTimeHigh with the peak value, date, and drawdown from ATH.
     """
-    history = _load_history()
+    history = load_recorded_values()
     today = (as_of or household_date()).isoformat()
 
     # Find the historical best (if any)
@@ -136,7 +135,7 @@ def get_year_to_date_history(
     start_of_year = date(today.year, 1, 1)
 
     latest_by_day: dict[date, tuple[float, float]] = {}
-    for entry in _load_history():
+    for entry in load_recorded_values():
         try:
             entry_date = date.fromisoformat(entry["date"])
             entry_value = float(entry["value"])
@@ -161,7 +160,7 @@ def get_year_to_date_history(
     ]
 
 
-def _load_history() -> list:
+def load_recorded_values() -> list:
     """Load history from a JSONL file (one JSON object per line).
 
     Each line: {"date":"2026-04-14","value":156432.50,"high":156900.00}

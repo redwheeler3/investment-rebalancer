@@ -75,7 +75,7 @@ def test_scheduled_sync_keeps_market_snapshot_best_effort(capsys):
     assert "Accuracy:" not in output
 
 
-@pytest.mark.parametrize("failure", [None, "fx", "activity"])
+@pytest.mark.parametrize("failure", [None, "fx", "activity", "quotes"])
 def test_collect_history_keeps_independent_evidence(tmp_path, monkeypatch, failure):
     """A pricing outage cannot lose activity, or an activity gap erase a valuation."""
     config = _config()
@@ -91,6 +91,7 @@ def test_collect_history_keeps_independent_evidence(tmp_path, monkeypatch, failu
         patch("main.get_usd_to_cad_rate", return_value=1.25) as fx,
         patch("src.activity_history.write_encrypted_text") as save,
         patch("main.record_value") as record,
+        patch("main.fetch_quotes_for_holdings") as quotes,
     ):
         client = connect.return_value
         client.account_type_display_overrides = {}
@@ -105,6 +106,8 @@ def test_collect_history_keeps_independent_evidence(tmp_path, monkeypatch, failu
         }
         if failure == "fx":
             fx.side_effect = main.MarketRateUnavailable("unavailable")
+        if failure == "quotes":
+            quotes.side_effect = main.requests.Timeout("unavailable")
         if failure == "activity":
             client.get_activities.side_effect = main.requests.Timeout("private data")
             with pytest.raises(main.ActivityGap):
@@ -124,10 +127,13 @@ def test_collect_history_keeps_independent_evidence(tmp_path, monkeypatch, failu
         assert len(events) == 1
     else:
         record.assert_called_once()
+        quotes.assert_called_once()
         assert (
             events[1]["accounts"]["0007"]["value_cad"] == events[1]["total_cad"] == 150
         )
         assert events[1]["rules"]["targets"] == {"ETF": 100}
+        assert events[1]["rules"]["resolved_targets"] == {"ETF": 100}
+        assert events[1]["accuracy"] == 0
 
 
 def test_scheduled_sync_validates_before_rotating_tokens():

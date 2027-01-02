@@ -85,6 +85,42 @@ def test_replay_duplicate_fills_late_posting_and_conflicting_history(journal):
     assert not restored.conflicts
 
 
+def test_recheck_trades_executed_before_the_posting_window(journal):
+    broker = client("001")
+    traded = NOW - timedelta(days=29)
+    posted = traded + timedelta(days=1)
+    fill = posting(
+        "-10",
+        type="Trades",
+        action="Buy",
+        tradeDate=traded.isoformat(),
+        transactionDate=posted.isoformat(),
+        settlementDate=posted.isoformat(),
+    )
+    broker.get_activities.return_value = [fill, fill]
+    journal.collect([broker], START, NOW)
+    # The new window starts on posting day. A partial overlap must not add a third fill.
+    later = NOW + timedelta(days=1)
+    future = posting(
+        type="Trades",
+        tradeDate=NOW.isoformat(),
+        transactionDate=(later + timedelta(days=2)).isoformat(),
+    )
+    broker.get_activities.side_effect = [[fill, future], [fill, fill]]
+    journal.collect([broker], START, later)
+    assert len(journal.days["001"][posted.date()]) == 2
+    assert (
+        datetime.fromisoformat(broker.get_activities.call_args.args[1]).date()
+        == traded.date()
+    )
+    broker.get_activities.side_effect = [[], [fill]]
+    with pytest.raises(history.ActivityGap, match="1 disputed"):
+        journal.collect([broker], START, later)
+    broker.get_activities.side_effect = [[], [fill, fill]]
+    journal.collect([broker], START, later)
+    assert not journal.conflicts
+
+
 def test_backfill_preserves_a_hole_and_crosses_dst(journal):
     broker = client("001")
     first = START - timedelta(days=61)

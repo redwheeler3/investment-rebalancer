@@ -10,20 +10,20 @@ import logging
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import requests
 
 from src.encrypted_state import read_encrypted_json, write_encrypted_json
-from src.paths import get_data_dir
 from src.fx_math import (
     build_account_trade_impacts,
-    net_account_cash,
     cad_to_usd_conversion_for_target,
-    usd_to_cad_conversion_for_target,
+    net_account_cash,
     to_cad,
+    usd_to_cad_conversion_for_target,
 )
 from src.models import TransferProgress
+from src.paths import get_data_dir
 from src.questrade_client import RETRYABLE_HTTP_STATUSES
 from src.redemption import RedemptionLimit, RedemptionRule, account_redemption_limits
 
@@ -46,7 +46,7 @@ def _locked_bond_target(symbol, details, currency, quote_divisor):
     description = str(details.get("description", "")).strip()
     if details.get("securityType") != "Bond" or details.get("isTradable") is True:
         if details.get("securityType") == "Bond" and (
-            quote_divisor is None or re.search(r"\bGIC\b", description, re.I)
+            quote_divisor is None or re.search(r"\bGIC\b", description, re.IGNORECASE)
         ):
             return symbol
         # Missing metadata must not turn a percent-of-par quote into share proceeds.
@@ -65,7 +65,8 @@ def _locked_bond_target(symbol, details, currency, quote_divisor):
         )
         if match:
             try:
-                datetime.strptime(match[1], "%m/%d/%Y")
+                month, day, year = map(int, match[1].split("/"))
+                date(year, month, day)
             except ValueError:
                 pass
             else:
@@ -169,6 +170,7 @@ class HoldingSummary:
     quote_divisor: int | None = (
         1  # Raw quote units per holding unit; None if unverified.
     )
+    last_trade_day: str | None = None
 
 
 @dataclass
@@ -332,7 +334,7 @@ def build_portfolio(
                     and rule
                     and rule.minimum_months
                     and not re.search(
-                        r"\bGIC\b", str(details.get("description", "")), re.I
+                        r"\bGIC\b", str(details.get("description", "")), re.IGNORECASE
                     )
                     and math.isclose(
                         quantity * current_price, market_value, abs_tol=0.01
@@ -391,7 +393,7 @@ def build_portfolio(
 
                 if symbol not in holdings:
                     if locked_target == symbol:
-                        logging.warning(
+                        logging.getLogger(__name__).warning(
                             "Review %s: unrecognized bond details. Position excluded from trading.",
                             symbol,
                         )
@@ -538,6 +540,14 @@ def calculate_allocations_for_values(
     return allocations
 
 
+def day_values(price, previous, quantity, currency, usd_to_cad):
+    """CAD change and previous market value for the same units and FX rate."""
+    return (
+        to_cad((price - previous) * quantity, currency, usd_to_cad),
+        to_cad(previous * quantity, currency, usd_to_cad),
+    )
+
+
 def _get_quote_trade_date(quote: dict):
     """Return the calendar date of the quote's last trade, if available."""
     last_trade_time = quote.get("lastTradeTime")
@@ -633,6 +643,8 @@ def fetch_quotes_for_holdings(portfolio: PortfolioSummary, clients: list):
                 or holding.current_price
             )
             quote_trade_dates[symbol] = _get_quote_trade_date(quote)
+            if quote_trade_dates[symbol]:
+                holding.last_trade_day = quote_trade_dates[symbol].isoformat()
 
     # Fetch previous close for each symbol via daily candles.
     for symbol_id, symbol in symbol_id_map.items():

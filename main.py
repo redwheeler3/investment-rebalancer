@@ -331,45 +331,68 @@ def run_scheduled_sync(*, collect_since: date | None = None):
                 k: v.minimum_months for k, v in redemption_rules.items()
             },
         }
-        history.record_valuation(portfolio, usd_to_cad_rate, rules, datetime.now(UTC))
-    record_value(portfolio.total_value_cad, as_of=as_of)
-    print(f"  ✓ Portfolio value recorded: ${portfolio.total_value_cad:,.2f}")
+    observed = datetime.now(UTC)
+    accuracy = None
+    try:
+        record_value(portfolio.total_value_cad, as_of=as_of)
+        print(f"  ✓ Portfolio value recorded: ${portfolio.total_value_cad:,.2f}")
 
-    # Evaluate tactical regime transitions (if configured)
-    if tactical_config:
-        ath = get_all_time_high(current_value=portfolio.total_value_cad, as_of=as_of)
-        posture = evaluate_tactical_posture(
-            current_value=portfolio.total_value_cad,
-            ath_value=ath.value,
-            ath_date=ath.date,
-            config=tactical_config,
-            as_of=as_of,
-        )
-        if posture.transition_occurred:
-            print(
-                f"  ⚡ Tactical regime changed: "
-                f"{posture.previous_regime} → {posture.regime}"
+        # Evaluate tactical regime transitions (if configured)
+        if tactical_config:
+            ath = get_all_time_high(
+                current_value=portfolio.total_value_cad, as_of=as_of
             )
-        else:
-            print(f"  ✓ Tactical regime: {posture.regime}")
+            posture = evaluate_tactical_posture(
+                current_value=portfolio.total_value_cad,
+                ath_value=ath.value,
+                ath_date=ath.date,
+                config=tactical_config,
+                as_of=as_of,
+            )
+            if posture.transition_occurred:
+                print(
+                    f"  ⚡ Tactical regime changed: "
+                    f"{posture.previous_regime} → {posture.regime}"
+                )
+            else:
+                print(f"  ✓ Tactical regime: {posture.regime}")
 
-    # Compute accuracy for drift alerting
-    resolved_targets = resolve_targets(targets, fx_target_rules, usd_to_cad_rate)
-    if tactical_config:
-        resolved_targets = resolve_tactical_targets(
-            resolved_targets, posture, tactical_config
+        # Compute accuracy for drift alerting
+        resolved_targets = resolve_targets(targets, fx_target_rules, usd_to_cad_rate)
+        if tactical_config:
+            resolved_targets = resolve_tactical_targets(
+                resolved_targets, posture, tactical_config
+            )
+        _validate_resolved_targets(resolved_targets)
+        hidden_symbols = {
+            symbol for symbol in transient_symbols if symbol in portfolio.holdings
+        }
+        snapshot = build_allocation_snapshot(
+            portfolio,
+            resolved_targets,
+            usd_to_cad_rate,
+            excluded_symbols=hidden_symbols,
         )
-    _validate_resolved_targets(resolved_targets)
-    hidden_symbols = {
-        symbol for symbol in transient_symbols if symbol in portfolio.holdings
-    }
-    snapshot = build_allocation_snapshot(
-        portfolio,
-        resolved_targets,
-        usd_to_cad_rate,
-        excluded_symbols=hidden_symbols,
-    )
-    accuracy = snapshot.accuracy
+        accuracy = snapshot.accuracy
+        if history is not None:
+            rules["resolved_targets"] = resolved_targets
+            try:
+                fetch_quotes_for_holdings(portfolio, clients)
+            except (requests.Timeout, requests.ConnectionError):
+                print("  ⚠ Quote lookup unavailable. Day changes may be incomplete.")
+            except requests.HTTPError as error:
+                if (
+                    getattr(error.response, "status_code", None)
+                    not in RETRYABLE_HTTP_STATUSES
+                ):
+                    raise
+                print("  ⚠ Quote lookup unavailable. Day changes may be incomplete.")
+    finally:
+        # A rule or quote failure must not lose an independently balanced valuation.
+        if history is not None:
+            history.record_valuation(
+                portfolio, usd_to_cad_rate, rules, observed, accuracy=accuracy
+            )
     print(f"  ✓ Accuracy: {accuracy:.1f}%")
 
     # Write accuracy to GitHub Actions output (if running in CI)

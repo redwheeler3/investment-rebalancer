@@ -194,6 +194,13 @@ class ActivityHistory:
             item = normalize_activity(raw)
             posted = broker_timestamp(item["transactionDate"])
             if not start <= posted <= end:
+                # The broker can select trades by execution date even when the
+                # posting belongs to a different window.
+                if (
+                    item["type"] == "Trades"
+                    and start <= broker_timestamp(item["tradeDate"]) <= end
+                ):
+                    continue
                 raise ValueError("Posting outside the requested interval.")
             observed[posted.astimezone(BROKER_ZONE).date()].append(item)
 
@@ -221,6 +228,42 @@ class ActivityHistory:
         try:
             rows = client.get_activities(number, event["start"], event["end"])
             changes, disputed = self._compare(number, rows, start, end)
+            if disputed:
+                earlier = {
+                    broker_timestamp(item["tradeDate"]).astimezone(BROKER_ZONE).date()
+                    for day in disputed
+                    for item in self.days[number][date.fromisoformat(day)]
+                    if item["type"] == "Trades"
+                    and broker_timestamp(item["tradeDate"]) < start
+                }
+                # Check only the affected execution dates. The extra reads do
+                # not establish coverage outside the requested posting window.
+                for day in sorted(earlier):
+                    extra = client.get_activities(
+                        number,
+                        datetime.combine(day, time.min, BROKER_ZONE).isoformat(),
+                        datetime.combine(day, time.max, BROKER_ZONE).isoformat(),
+                    )
+                    found = [
+                        normalize_activity(item)
+                        for item in extra
+                        if item["type"] == "Trades"
+                        and broker_timestamp(item["tradeDate"])
+                        .astimezone(BROKER_ZONE)
+                        .date()
+                        == day
+                        and start <= broker_timestamp(item["transactionDate"]) <= end
+                    ]
+                    # Overlapping responses can both contain the same fills.
+                    present = _counts(normalize_activity(item) for item in rows)
+                    for item in found:
+                        key = json.dumps(item, sort_keys=True)
+                        if present[key]:
+                            present[key] -= 1
+                        else:
+                            rows.append(item)
+                if earlier:
+                    changes, disputed = self._compare(number, rows, start, end)
         except QuestradeRefreshError:
             raise
         except requests.RequestException as error:
@@ -283,10 +326,24 @@ class ActivityHistory:
             )
         return len(sources)
 
-    def record_valuation(self, portfolio, fx, rules, now):
+    def record_valuation(self, portfolio, fx, rules, now, *, accuracy=None):
         """Record the reconciled snapshot without inventing cash-flow timestamps."""
         if {a.number for a in portfolio.accounts} != set(self.first):
             raise ValueError("Account membership changed during collection.")
+
+        def position(p):
+            quote = portfolio.holdings.get(p.symbol)
+            return {
+                "symbol": p.symbol,
+                "symbol_id": p.symbol_id,
+                "currency": p.currency,
+                "quantity": p.quantity,
+                "market_value": p.market_value,
+                "price": quote.current_price if quote else p.current_price,
+                "previous": (quote.prev_close_price or None) if quote else None,
+                "last_trade_day": quote.last_trade_day if quote else None,
+            }
+
         accounts = {}
         for account in portfolio.accounts:
             accounts[account.number] = {
@@ -296,16 +353,7 @@ class ActivityHistory:
                 "cash_usd": account.cash_usd,
                 "cash_observed_at": account.cash_observed_at.isoformat(),
                 "value_cad": get_account_total_value_cad(account, fx),
-                "positions": [
-                    {
-                        "symbol": p.symbol,
-                        "symbol_id": p.symbol_id,
-                        "currency": p.currency,
-                        "quantity": p.quantity,
-                        "market_value": p.market_value,
-                    }
-                    for p in account.positions
-                ],
+                "positions": [position(p) for p in account.positions],
             }
         external = {key: asdict(b) for key, b in portfolio.external_balances.items()}
         transfers = [asdict(t) for t in portfolio.transfer_progress]
@@ -320,6 +368,7 @@ class ActivityHistory:
                 "external": external,
                 "transfers": transfers,
                 "rules": rules,
+                "accuracy": accuracy,
             }
         )
         self._save()

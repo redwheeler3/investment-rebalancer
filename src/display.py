@@ -15,7 +15,11 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from src.portfolio import get_account_positions_value_cad, get_account_total_value_cad
+from src.portfolio import (
+    day_values,
+    get_account_positions_value_cad,
+    get_account_total_value_cad,
+)
 from src.report_builder import build_execution_plan, trade_order_key
 
 console = Console()
@@ -209,16 +213,9 @@ def display_holdings_summary(portfolio, usd_to_cad_rate: float):
 
         # Calculate day P&L (from previous close)
         if prev_close > 0:
-            price_change = price - prev_close
-            change_pct = (price_change / prev_close) * 100.0
-            day_pnl_native = price_change * qty
-            day_pnl_cad = (
-                day_pnl_native * usd_to_cad_rate
-                if currency == "USD"
-                else day_pnl_native
-            )
-            prev_value_cad = (
-                prev_close * qty * (usd_to_cad_rate if currency == "USD" else 1.0)
+            change_pct = (price - prev_close) / prev_close * 100.0
+            day_pnl_cad, prev_value_cad = day_values(
+                price, prev_close, qty, currency, usd_to_cad_rate
             )
         else:
             change_pct = 0.0
@@ -333,11 +330,15 @@ def _compute_portfolio_day_pnl(
     for holding in portfolio.holdings.values():
         prev_close = holding.prev_close_price
         if prev_close > 0:
-            price_change = holding.current_price - prev_close
-            qty = holding.total_quantity
-            fx = usd_to_cad_rate if holding.currency == "USD" else 1.0
-            total_day_pnl_cad += price_change * qty * fx
-            total_prev_value_cad += prev_close * qty * fx
+            change, prior = day_values(
+                holding.current_price,
+                prev_close,
+                holding.total_quantity,
+                holding.currency,
+                usd_to_cad_rate,
+            )
+            total_day_pnl_cad += change
+            total_prev_value_cad += prior
 
     total_change_pct = (
         (total_day_pnl_cad / total_prev_value_cad * 100.0)

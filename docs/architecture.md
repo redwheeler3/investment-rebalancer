@@ -726,10 +726,19 @@ rows and the original order. Replay accepts a day's replacement list only when
 all previous occurrences remain accounted for. A disappearing or replaced row
 leaves the accepted list intact and records a dispute. The next run retries
 disputed and missing days, oldest first. A partial day never closes a full day.
+Questrade can return trades by execution date. A trade outside the requested
+posting window belongs to its own posting day. If previously recorded fills
+would disappear when their execution date falls before the window, recheck
+that execution date. Count overlapping occurrences once and keep unresolved
+differences disputed. The supplementary read does not advance coverage.
 
 Valuations use the planner's account totals. Each observation keeps native
 positions, cash and observation times, the exchange rate, external balances,
-transfer adjustments and strategy inputs. Account values plus savings plus
+transfer adjustments and strategy inputs. The collector saves the resolved
+targets and the planner's accuracy alongside the observation. A best-effort
+quote pass uses the same authenticated clients and previous-close calculation
+as the console. It preserves native market values when a quote is unavailable.
+Account values plus savings plus
 transit less temporary source offsets must agree with the household value.
 A scheduled observation alone cannot establish an intraday cash-flow valuation.
 

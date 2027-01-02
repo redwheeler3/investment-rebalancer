@@ -7,6 +7,7 @@ CLI always uses memory and prints counts only. It has no broker connection.
 import json
 from dataclasses import dataclass
 from datetime import UTC, date
+from decimal import Decimal
 from hashlib import sha256
 
 from sqlalchemy import Connection, Engine, text
@@ -38,6 +39,26 @@ def _json(data):
 
 def _utc(stamp):
     return broker_timestamp(stamp).astimezone(UTC).isoformat()
+
+
+def import_daily(db: Connection, observations) -> int:
+    """Verify a read-only copy of household marks, independent of year-end history."""
+    rows = []
+    for item in observations:
+        day = date.fromisoformat(item["date"])
+        value, high = (Decimal(str(item[k])) for k in ("value", "high"))
+        if not value.is_finite() or not high.is_finite() or high < value:
+            raise ValueError("Invalid household observation.")
+        rows.append((day.isoformat(), str(value), str(high)))
+    rows.sort()
+    if rows and not db.scalar(text("SELECT count(*) FROM household_observation")):
+        db.exec_driver_sql("INSERT INTO household_observation VALUES(?,?,?)", rows)
+    if (
+        db.exec_driver_sql("SELECT * FROM household_observation ORDER BY day").all()
+        != rows
+    ):
+        raise ValueError("Household history changed during verification.")
+    return len(rows)
 
 
 def _import_read(db, event, accounts):
@@ -110,8 +131,8 @@ def _import_valuation(db, event, accounts):
     snapshot = db.execute(
         text("""
         INSERT INTO valuation(observed_at, reporting_day, total_cad, usd_to_cad,
-            external_json, transfers_json, rules_json)
-        VALUES (:stamp,:day,:total,:fx,:external,:transfers,:rules)
+            external_json, transfers_json, rules_json, accuracy)
+        VALUES (:stamp,:day,:total,:fx,:external,:transfers,:rules,:accuracy)
     """),
         {
             "stamp": _utc(event["as_of"]),
@@ -121,6 +142,7 @@ def _import_valuation(db, event, accounts):
             "external": _json(event["external"]),
             "transfers": _json(event["transfers"]),
             "rules": _json(event["rules"]),
+            "accuracy": event.get("accuracy"),
         },
     ).lastrowid
     for number, account in event["accounts"].items():
