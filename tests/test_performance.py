@@ -5,7 +5,11 @@ from decimal import Decimal as D
 
 import pytest
 
-from src.dashboard.performance import money_weighted_return, performance
+from src.dashboard.performance import (
+    money_weighted_return,
+    performance,
+    time_weighted_return,
+)
 
 START = date(2024, 1, 1)
 
@@ -30,11 +34,15 @@ def test_period_return_starts_when_funded_and_keeps_decimal_flows():
 
 def test_deposit_before_loss_changes_investor_return():
     end = START + timedelta(days=364)
-    result = performance(
-        START, end, D(100000), D(216000), [(START + timedelta(days=182), D(120000))]
-    )
+    mid = START + timedelta(days=182)
+    flows = [(mid, D(120000))]
+    result = performance(START, end, D(100000), D(216000), flows)
     assert result.gain == -4000
     assert result.rate == pytest.approx(-0.025, abs=0.0001)
+    assert time_weighted_return(
+        result.opening, result.closing, flows, {mid: D(120000)}
+    ) == pytest.approx(0.08)
+    assert time_weighted_return(result.opening, result.closing, flows, {}) is None
 
 
 @pytest.mark.parametrize(

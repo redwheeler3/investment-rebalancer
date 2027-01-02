@@ -11,6 +11,36 @@ from math import exp, expm1, fsum, isfinite
 Flow = tuple[date, Decimal]
 
 
+def time_weighted_return(
+    opening: Decimal,
+    closing: Decimal,
+    flows: Iterable[Flow],
+    before_flows: dict[date, Decimal],
+) -> float | None:
+    """Link growth between verified pre-flow marks for one calendar year.
+
+    A day with several entries needs a verified common boundary. A date alone
+    is insufficient evidence that all entries occurred at the same valuation.
+    """
+    grouped = defaultdict(Decimal)
+    for day, amount in flows:
+        grouped[day] += amount
+    factor = Decimal(1)
+    base = opening
+    for day, amount in sorted(grouped.items()):
+        before = before_flows.get(day)
+        if before is None or before < 0 or base < 0:
+            return None
+        if base > 0:
+            factor *= before / base
+        elif before != 0:
+            return None
+        base = before + amount
+    if base <= 0 or closing < 0:
+        return None
+    return float(factor * closing / base - 1)
+
+
 def _roots(terms: list[tuple[float, float]]) -> list[float]:
     """Find distinct log growth factors, including roots between same-sign endpoints.
 

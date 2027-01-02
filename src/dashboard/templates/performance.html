@@ -1,0 +1,103 @@
+<article class="card">
+ <div class="row intro">
+  <div class="methods" role="group" aria-label="Return calculation">
+   {% for key, label in [('xirr', 'Personal return'), ('twr', 'Portfolio return')] %}
+   <a class="button" href="/performance?account={{ account }}&amp;year={{ year }}&amp;method={{ key }}"
+      {% if method==key %}aria-current="true"{% endif %}>{{ label }} <span>({{ key|upper }})</span></a>
+   {% endfor %}
+  </div>
+  <p>{{ 'Reflects when and how much you invested.' if method=='xirr' else 'Removes the effect of deposits and withdrawals.' }}</p>
+ </div>
+ {% if references %}
+ <div class="comparisons">
+  <div><small>Period</small><b class="key">Household</b><span class="key baseline">Baseline</span><span class="key market">S&amp;P 500</span></div>
+  {% for period,rate in horizons.items() %}
+  {% set i=loop.index0 %}
+  <div><small>{{ period }}</small><b>{{ rate|percent }}</b>
+   {% for rates in references.values() %}<span>{{ rates[i]|percent }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+ </div>
+ {% else %}
+ <div class="horizons">
+ {% for period,rate in horizons.items() %}
+  <div><small>{{ period }}</small><b>{{ rate|percent }}</b></div>
+ {% endfor %}
+ </div>
+ {% endif %}
+ <small class="note">Multi-year and lifetime returns are annualized. A dash means insufficient history. YTD awaits current-year data.</small>
+ {% if references %}
+ <details><summary>How the comparisons work</summary>
+ <p>The baseline follows the household rules with tactical deployment off. The S&amp;P 500 comparison uses unhedged total returns in CAD. Both series are fictional in this demo and start in 2022.</p></details>
+ {% elif method=='twr' %}
+ <small class="note">TWR is available for {{ annual.values()|rejectattr('rate','none')|list|length }} of {{ annual|length }} years. It requires a valuation at each external cash flow. {% if account %}Benchmarks apply to the household only.{% else %}Benchmark history is unavailable for this snapshot.{% endif %}</small>
+ {% endif %}
+</article>
+<article class="card">
+ <div class="row"><h2>Returns by year</h2><small>Select a year for its cash flows</small></div>
+ <div class="bars" aria-label="Annual returns">
+ {% for y,row in annual.items() %}
+  <a href="/performance?account={{ account }}&amp;year={{ y }}&amp;method={{ method }}#year-summary"
+     data-year="{{ y }}" {% if year==y %}aria-current="true"{% endif %}>
+   <span class="{{ 'negative' if row.rate and row.rate<0 else 'positive' }}">{{ row.rate|percent(1) }}</span>
+   <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <line x1="0" x2="100" y1="{{ zero }}" y2="{{ zero }}" stroke="currentColor"/>
+    {% for rate in series[y] %}
+    {% if rate is not none %}
+    {% set height=rate|abs*scale %}
+    <rect x="{{ 15+loop.index0*24 if references else 25 }}" y="{{ zero-height if rate>0 else zero }}"
+          width="{{ 22 if references else 50 }}" height="{{ height }}" rx="2"
+          class="{{ ('gain','baseline','market')[loop.index0] if references else ('loss' if rate<0 else 'gain') }}"/>
+    {% endif %}
+    {% endfor %}
+   </svg>
+   {{ y }}
+  </a>
+ {% endfor %}
+ </div>
+ <div id="year-summary" aria-live="polite">
+ {% for y,r in annual.items() %}
+  <div class="year" data-year="{{ y }}" {% if year!=y %}hidden{% endif %}>
+   <div class="row">
+    <span>Year<b>{{ y }}</b></span>
+    <span>Opening<b>{{ r.opening|money }}</b></span>
+    <span>Net flows<b>{{ r.contributions|money }}</b></span>
+    <span>Gain / loss<b>{{ r.gain|money }}</b></span>
+    <span>Closing<b>{{ r.closing|money }}</b></span>
+    <span>{{ method|upper }}<b>{{ r.rate|percent }}</b></span>
+    <a href="/transactions?account={{ account }}&amp;year={{ y }}">See flows →</a>
+   </div>
+   {% if references %}
+   {% set actual,baseline,market=series[y] %}
+   <div class="row comparison">
+    <span class="key baseline">Baseline {{ baseline|percent }}</span>
+    <span class="key market">S&amp;P 500 (CAD) {{ market|percent }}</span>
+    {% if actual is not none and baseline is not none %}
+    <strong>Household vs baseline {{ '%+.2f'|format((actual-baseline)*100) }} percentage points</strong>
+    {% endif %}
+   </div>
+   {% endif %}
+  </div>
+ {% endfor %}
+ </div>
+</article>
+<article class="card">
+ <div class="row">
+  <h2>Annual reconciliation</h2>
+  <a class="button" href="/performance?account={{ account }}&amp;method={{ method }}&amp;download=true">Export CSV</a>
+ </div>
+ <div class="scroll">
+ <table>
+  <thead><tr><th>Period</th><th>Opening</th><th>Net flows</th><th>Gain / loss</th><th>Closing</th><th>{{ method|upper }}</th></tr></thead>
+  <tbody>
+  {% for y,r in annual.items()|reverse %}
+   <tr data-year="{{ y }}" {% if year==y %}class="selected"{% endif %}>
+    <td>{{ y }}</td><td>{{ r.opening|money }}</td><td>{{ r.contributions|money }}</td>
+    <td>{{ r.gain|money }}</td><td>{{ r.closing|money }}</td>
+    <td class="{{ 'negative' if r.rate and r.rate<0 else 'positive' }}">{{ r.rate|percent }}</td>
+   </tr>
+  {% endfor %}
+  </tbody>
+ </table>
+ </div>
+</article>

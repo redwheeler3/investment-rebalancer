@@ -3,6 +3,7 @@
 ## Capturing Feedback
 
 - For substantial UI or workflow design, iterate on an interactive mockup alongside the written spec. Keep them in sync as decisions change. Ask focused questions during design when the answer would change the workflow or scope.
+- Use the agreed mockup as the implementation baseline. Compare each implemented screen and its interactions with the mockup at desktop and phone widths before handoff. Fix unintended differences. Call out intentional departures, the reason for each and which features are still pending. Keep the mockup as the reference for pending work.
 
 Persisting what we learn is valuable. For this project, that persistence lives in the project files, not the auto-memory system.
 

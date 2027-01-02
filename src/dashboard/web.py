@@ -26,8 +26,8 @@ def money(value):
     return ("−" if value < 0 else "") + f"${abs(value):,.2f}"
 
 
-def percent(rate):
-    return "—" if rate is None else f"{rate:+.2%}".replace("-", "−")
+def percent(rate, precision=2):
+    return "—" if rate is None else f"{rate:+.{precision}%}".replace("-", "−")
 
 
 templates.env.filters.update(money=money, percent=percent)
@@ -36,7 +36,18 @@ templates.env.filters.update(money=money, percent=percent)
 def csv_report(page, context):
     out = StringIO()
     writer = csv.writer(out)
-    if page == "performance":
+    if page == "overview":
+        writer.writerow(["Through", "Account", "Number", "Value CAD"])
+        for item in context["accounts"]:
+            writer.writerow(
+                [
+                    f"{context['through']}-12-31",
+                    csv_label(item.name),
+                    csv_label(item.number),
+                    item.value,
+                ]
+            )
+    elif page == "performance":
         name = context["selected"].name if context["selected"] else "Household"
         writer.writerow(
             [
@@ -46,7 +57,9 @@ def csv_report(page, context):
                 "Net contributions CAD",
                 "Gain CAD",
                 "Closing CAD",
-                "Return %",
+                context["method"].upper() + " %",
+                *(name + " %" for name in context["references"]),
+                "Coverage",
             ]
         )
         for year, r in context["annual"].items():
@@ -58,7 +71,11 @@ def csv_report(page, context):
                     r.contributions,
                     r.gain,
                     r.closing,
-                    "" if r.rate is None else f"{100 * r.rate:.6f}",
+                    *(
+                        "" if rate is None else f"{100 * rate:.6f}"
+                        for rate in context["series"][year]
+                    ),
+                    "Insufficient valuation evidence" if r.rate is None else "",
                 ]
             )
     else:
@@ -82,8 +99,10 @@ def create_app(*, demo: bool = False) -> FastAPI:
     engine = open_database() if demo else read_snapshot()
     try:
         if demo:
-            seed_demo(engine)
+            marks, benchmarks = seed_demo(engine)
         reports = Reports.load(engine)
+        if demo:
+            reports.marks, reports.benchmarks = marks, benchmarks
     finally:
         engine.dispose()
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -120,6 +139,7 @@ def create_app(*, demo: bool = False) -> FastAPI:
         page: Literal["overview", "performance", "transactions"],
         account: int = 0,
         year: int | None = None,
+        method: Literal["xirr", "twr"] = "xirr",
         download: bool = False,
     ):
         user = login.current(request) if login else None
@@ -137,11 +157,11 @@ def create_app(*, demo: bool = False) -> FastAPI:
             if download:
                 raise HTTPException(404)
             data = reports.context(account, reports.through)
-        maximum = max(abs(r.rate or 0) for r in data["annual"].values())
-        data["scale"] = 100 / maximum if maximum else 1
+        if page == "performance":
+            reports.performance_view(data, method)
+        elif page == "overview" and not account:
+            data["policies"] = reports.policies()
         if download:
-            if page == "overview":
-                raise HTTPException(404)
             return csv_report(page, data)
         return templates.TemplateResponse(
             request, "report.html", {**data, "page": page, "user": user}

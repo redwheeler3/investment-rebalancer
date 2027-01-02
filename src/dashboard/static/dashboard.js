@@ -7,6 +7,31 @@ for (const row of document.querySelectorAll('.directory tr:has(a)')) {
   });
 }
 
+const bars=document.querySelector('.bars');
+if(bars){
+  bars.addEventListener('click',event=>{
+    const link=event.target.closest('a[data-year]');
+    if(!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const year=link.dataset.year;
+    for(const bar of bars.children) {
+      if(bar===link)bar.setAttribute('aria-current','true');
+      else bar.removeAttribute('aria-current');
+    }
+    for(const card of document.querySelectorAll('.year'))card.hidden=card.dataset.year!==year;
+    for(const row of document.querySelectorAll('tr[data-year]'))row.classList.toggle('selected',row.dataset.year===year);
+    filters.elements.year.value=year;
+    for(const anchor of document.querySelectorAll('nav a,.methods a')){
+      const url=new URL(anchor.href);
+      url.searchParams.set('year',year);
+      anchor.href=url;
+    }
+    history.replaceState(null,'',link.href.split('#')[0]);
+    const detail=document.getElementById('year-summary');
+    if(detail.getBoundingClientRect().bottom>innerHeight)detail.scrollIntoView({block:'nearest'});
+  });
+}
+
 if (document.body.dataset.mode === 'local') {
   // Revalidation checks deadlines without extending an unattended session.
   let timer;
@@ -38,11 +63,42 @@ if (document.body.dataset.mode === 'local') {
 
 const chart = document.getElementById('growth');
 if (chart) {
-  const data = JSON.parse(chart.dataset.series);
-  const last=data.length-1;
+  const historyPoints = JSON.parse(chart.dataset.series);
+  let data=historyPoints, last=data.length-1, lifetime=true;
   const money=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'});
   const label=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',notation:'compact',maximumFractionDigits:2});
   let selected=last;
+  const ranges=document.querySelector('.ranges');
+  const dates=document.getElementById('custom-dates');
+  const [from,to]=dates.querySelectorAll('select');
+  const rangeKey='growth-range-'+document.body.dataset.mode;
+  function setRange(range){
+    lifetime=range==='0';
+    dates.hidden=range!=='custom';
+    for(const button of ranges.children)button.setAttribute('aria-pressed',button.dataset.length===range);
+    for(const option of from.options)option.disabled=+option.value>=+to.value;
+    for(const option of to.options)option.disabled=+option.value<=+from.value;
+    const points=range==='custom'?historyPoints.slice(+from.value,+to.value+1):historyPoints.slice(-(+range+1));
+    const opening=points[0], offset=+opening.value-opening.net;
+    data=lifetime?historyPoints:points.map(p=>({
+      ...p, net:+p.net+offset, steps:p.steps.map(([day,net])=>[day,+net+offset])
+    }));
+    last=selected=data.length-1;
+    chart.setAttribute('aria-valuemax',last);
+    document.getElementById('series').textContent=lifetime?'Net contributions':'Opening balance + deposits − withdrawals';
+    document.getElementById('chart-dates').textContent=lifetime?'Year-end values':opening.year+' – '+data[last].year+' · Year-end values';
+    const net=data[last].net-(lifetime?0:data[0].net);
+    document.getElementById('net-total').textContent=money.format(net);
+    document.getElementById('gain-label').textContent=lifetime?'Lifetime gain':'Period gain';
+    document.getElementById('gain-total').textContent=money.format(data[last].value-data[last].net);
+    draw();
+    // Only the chart preference survives navigation. No account or valuation data.
+    try {
+      sessionStorage.setItem(rangeKey,JSON.stringify([range,data[0].year,data[last].year]));
+    } catch {}
+  }
+  ranges.onclick=e=>{ if(e.target.dataset.length)setRange(e.target.dataset.length); };
+  dates.onchange=()=>setRange('custom');
   function draw(){
     const width=chart.clientWidth, height=chart.clientHeight;
     if(!width)return;
@@ -55,7 +111,13 @@ if (chart) {
       svg.append(node);
       return node;
     };
-    const values=data.flatMap(p=>[+p.value,+p.net]);
+    // Only the cash-flow line has known observations between annual balances.
+    const steps=data.flatMap((p,i)=>i&&!lifetime?p.steps.map(([day,net])=>{
+      const prior=Date.UTC(p.year-1,11,31);
+      const fraction=(Date.parse(day)-prior)/(Date.UTC(p.year,11,31)-prior);
+      return [i-1+fraction,net];
+    }):[]);
+    const values=[...data.flatMap(p=>[+p.value,+p.net]),...steps.map(s=>s[1])];
     const min=Math.min(...values),max=Math.max(...values);
     const raw=Math.max((max-min)/4,0.01);
     const unit=10**Math.floor(Math.log10(raw));
@@ -73,7 +135,17 @@ if (chart) {
       add('text',{x:left-8,y:y(v)+4,'text-anchor':'end'},axis[i]);
     });
     for(const [key,color] of [['value','#006d61'],['net','#5265a0']]){
-      add('polyline',{points:data.map((p,i)=>x(i)+','+y(p[key])).join(' '),fill:'none',stroke:color,
+      const path=[];
+      if(key==='net'&&!lifetime){
+        let prior=data[0].net;
+        path.push([x(0),y(prior)]);
+        for(const [i,net] of steps){
+          path.push([x(i),y(prior)],[x(i),y(net)]);
+          prior=net;
+        }
+        path.push([x(last),y(prior)]);
+      }else data.forEach((p,i)=>path.push([x(i),y(p[key])]));
+      add('polyline',{points:path.join(' '),fill:'none',stroke:color,
         'stroke-width':key==='value'?3:2,'stroke-dasharray':key==='net'?'6 5':'none'});
       data.forEach((p,i)=>add('circle',{cx:x(i),cy:y(p[key]),r:3,fill:color}));
     }
@@ -91,7 +163,7 @@ if (chart) {
       cursor.setAttribute('x2',x(selected));
       dot.setAttribute('cx',x(selected));
       dot.setAttribute('cy',y(point.value));
-      const read='Dec 31, '+point.year+' · '+money.format(point.value)+' value · '+money.format(point.net)+' contributed';
+      const read='Dec 31, '+point.year+' · '+money.format(point.value)+' value · '+money.format(point.net)+(lifetime?' contributed':' opening plus net flows');
       document.getElementById('reading').textContent=read;
       chart.setAttribute('aria-valuenow',selected);
       chart.setAttribute('aria-valuetext',read);
@@ -105,5 +177,18 @@ if (chart) {
     chart.replaceChildren(svg);
     inspect(selected);
   }
+  try {
+    const [range,firstYear,lastYear]=JSON.parse(sessionStorage.getItem(rangeKey)||'[]');
+    const button=Array.from(ranges.children).find(b=>b.dataset.length===range && !b.disabled);
+    if(button && range==='custom'){
+      const start=historyPoints.findIndex(p=>p.year===firstYear);
+      const end=historyPoints.findIndex(p=>p.year===lastYear);
+      if(start>=0 && end>start){
+        from.value=start;
+        to.value=end;
+        setRange(range);
+      }
+    }else if(button)setRange(range);
+  } catch {}
   new ResizeObserver(draw).observe(chart);
 }

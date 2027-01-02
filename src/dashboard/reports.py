@@ -1,8 +1,10 @@
 """Read closed-year reports using the same calculations as the migration checks."""
 
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
+from math import prod
 
 from sqlalchemy import Engine, text
 
@@ -12,6 +14,13 @@ from src.dashboard.closed_years import (
     load_history,
     seed_history,
 )
+from src.dashboard.performance import performance, time_weighted_return
+
+
+def _compound(rates, years):
+    if years <= 0 or None in rates:
+        return None
+    return prod(1 + rate for rate in rates) ** (1 / years) - 1
 
 
 @dataclass(frozen=True)
@@ -22,12 +31,23 @@ class Account:
     kind: str
     value: Decimal
 
+    @property
+    def owner_label(self):
+        """Split only explicit display labels. These do not establish tax ownership."""
+        return self.name.rpartition(" · ")[0]
+
+    @property
+    def account_label(self):
+        return self.name.rpartition(" · ")[2]
+
 
 @dataclass
 class Reports:
     history: dict[str, AccountHistory]
     accounts: dict[int, Account]
     through: int
+    marks: dict[date, dict[str, Decimal]] = field(default_factory=dict)
+    benchmarks: dict[int, tuple[float, float]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, engine: Engine):
@@ -78,6 +98,113 @@ class Reports:
             for source_row, (day, amount) in self.history[item.name].flows.items()
         )
 
+    def policies(self):
+        """Use only the dated payment and cash-value evidence available at close."""
+        for label, record in self.history.items():
+            if record.kind == "insurance":
+                yield {
+                    "payments": sorted(record.flows.values(), reverse=True),
+                    "closes": sorted(
+                        (
+                            (year, closing)
+                            for year, (_, closing) in record.balances.items()
+                        ),
+                        reverse=True,
+                    ),
+                    "result": historical_result(self.history, label=label),
+                }
+
+    def performance_view(self, data, method):
+        """Keep one set of dollar amounts when switching the return calculation."""
+        rows = data["annual"]
+        entries = [(day, value) for day, _, _, value in self.entries(data["account"])]
+        twr = method == "twr"
+        compare = twr and not data["account"] and bool(self.benchmarks)
+        if twr:
+            labels = [
+                a.name
+                for a in self.accounts.values()
+                if not data["account"] or a.key == data["account"]
+            ]
+            marks = {
+                day: sum(values[name] for name in labels)
+                for day, values in self.marks.items()
+                if all(name in values for name in labels)
+            }
+            for year, row in rows.items():
+                flows = [(day, value) for day, value in entries if day.year == year]
+                rate = time_weighted_return(row.opening, row.closing, flows, marks)
+                rows[year] = replace(row, rate=rate)
+
+        def trailing(length):
+            start = self.through - length + 1
+            if start not in rows or rows[start].opening <= 0:
+                return None
+            if length == 1:
+                return rows[start].rate
+            if twr:
+                return _compound(
+                    [rows[y].rate for y in range(start, self.through + 1)], length
+                )
+            return performance(
+                date(start, 1, 1),
+                date(self.through, 12, 31),
+                rows[start].opening,
+                rows[self.through].closing,
+                entries,
+                annualized=True,
+            ).rate
+
+        lifetime = data["lifetime"]
+        lifetime_rate = lifetime.rate if lifetime else None
+        if twr:
+            # The first cash flow may predate the first annual observation.
+            lifetime_rate = None
+            if lifetime and entries and entries[0][0].year == min(rows):
+                days = (date(self.through, 12, 31) - entries[0][0]).days
+                lifetime_rate = _compound([r.rate for r in rows.values()], days / 365)
+
+        lengths = (1, 3, 5, 10)
+        horizons = {
+            "YTD": None,
+            **{f"{n} year" + ("s" if n > 1 else ""): trailing(n) for n in lengths},
+            "Lifetime": lifetime_rate,
+        }
+        references = {}
+        if compare:
+            for idx, key in enumerate(
+                ("Baseline without tactical deployment", "S&P 500 (CAD)")
+            ):
+                references[key] = (
+                    [None]
+                    + [
+                        _compound(
+                            [
+                                self.benchmarks.get(y, (None, None))[idx]
+                                for y in range(self.through - n + 1, self.through + 1)
+                            ],
+                            n,
+                        )
+                        for n in lengths
+                    ]
+                    + [None]
+                )
+        series = {
+            y: [r.rate, *self.benchmarks.get(y, (None, None))] if compare else [r.rate]
+            for y, r in rows.items()
+        }
+        rates = [r for values in series.values() for r in values if r is not None]
+        low, high = min([0, *rates]), max([0, *rates])
+        scale = 92 / (high - low or 1)
+        data.update(
+            method=method,
+            horizons=horizons,
+            references=references,
+            series=series,
+            scale=scale,
+            zero=4 + high * scale,
+        )
+
     def context(self, account, selected_year):
         selected = self.accounts.get(account)
         rows = self.year_rows(account)
@@ -89,10 +216,24 @@ class Reports:
         net = sum(
             (value for day, _, _, value in entries if day.year < min(rows)), Decimal(0)
         )
+        daily = defaultdict(Decimal)
+        for day, _, _, amount in entries:
+            daily[day] += amount
         chart = []
         for year, result in rows.items():
-            net += result.contributions
-            chart.append({"year": year, "value": str(result.closing), "net": str(net)})
+            steps = []
+            for day, amount in daily.items():
+                if day.year == year and amount:
+                    net += amount
+                    steps.append((day.isoformat(), str(net)))
+            chart.append(
+                {
+                    "year": year,
+                    "value": str(result.closing),
+                    "net": str(net),
+                    "steps": steps,
+                }
+            )
         years = sorted(set(rows) | {day.year for day, *_ in entries}, reverse=True)
         visible = [
             (day, self.accounts[key], amount)
@@ -101,11 +242,13 @@ class Reports:
         ]
         return {
             "accounts": self.accounts.values(),
+            "has_savings": any(a.kind == "savings" for a in self.accounts.values()),
             "account": account,
             "selected": selected,
             "year": selected_year,
             "years": years,
             "through": self.through,
+            "inception": entries[0][0].year if entries else min(rows),
             "annual": rows,
             "lifetime": lifetime,
             "chart": chart,
@@ -153,6 +296,23 @@ def seed_demo(engine):
             record.balances[year] = (previous, Decimal(balance))
             previous = Decimal(balance)
         accounts[name] = record
+    accounts["Life insurance"] = AccountHistory(
+        "insurance",
+        {
+            i + 1: (date(y, 4, 20), Decimal(10000))
+            for i, y in enumerate(range(2022, 2027))
+        },
+        {
+            y: (Decimal(opening), Decimal(closing))
+            for y, opening, closing in [
+                (2022, 0, 4500),
+                (2023, 4500, 14200),
+                (2024, 14200, 26000),
+                (2025, 26000, 36500),
+                (2026, 36500, 39850),
+            ]
+        },
+    )
     with engine.begin() as db:
         seed_history(db, accounts, "synthetic", 2026)
         for key, name in enumerate(accounts, 1):
@@ -163,7 +323,7 @@ def seed_demo(engine):
                     ),
                     {"name": name},
                 )
-            else:
+            elif accounts[name].kind == "investment":
                 broker = db.execute(
                     text("INSERT INTO broker_account(number) VALUES (:number)"),
                     {"number": str(key * 10001010)},
@@ -174,3 +334,21 @@ def seed_demo(engine):
                     ),
                     {"id": broker.lastrowid, "name": name},
                 )
+    # Fictional marks before this seed's April 5 flows and CAD total returns.
+    # Earlier years intentionally lack the observations needed for TWR.
+    marks = {
+        date(year, 4, 5): {
+            name: record.balances[year][0] * Decimal(factor)
+            for name, record in accounts.items()
+            if record.kind != "insurance"
+        }
+        for year, factor in enumerate(("0.94", "1.07", "1.02", "0.97", "1.04"), 2022)
+    }
+    baseline_market = {
+        2022: (-0.118, -0.142),
+        2023: (0.125, 0.174),
+        2024: (0.094, 0.143),
+        2025: (0.072, 0.058),
+        2026: (0.061, 0.093),
+    }
+    return marks, baseline_market

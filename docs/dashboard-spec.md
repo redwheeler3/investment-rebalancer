@@ -456,6 +456,19 @@ The [closed-year rehearsal](architecture.md#historical-performance) preserves pr
 
 **Current implementation.** [Run the local dashboard](../README.md#dashboard-development) for a read-only view of verified closed years. Its Overview, Performance and Transactions screens share the migrated data and calculations. The Windows conversion can explicitly publish a protected snapshot after verifying the approved workbook fingerprint, account links, amounts and saved returns. The corrected workbook close is the next opening. The broker statements remain independent evidence. The local server decrypts the snapshot in memory, uses its own Google client and keeps one authorized developer's sessions in memory until restart. The demo uses a separate synthetic database. The writable development workflow below follows the hosted handoff.
 
+### Differences between the closed-year build and the mockup
+
+The [interactive mockup](dashboard-mockup.html) remains the design reference. Compare both desktop and phone views before each UI handoff. Preserve the position and formatting of pending sections and table columns. Use **Coming soon** labels, disabled controls and explained dashes where data or actions are pending. Keep unavailable data out of totals and exports. Distinguish a pending capability from a failed collection and from a genuine zero. Remove each placeholder when its feature ships. Document and call out any intentional departure and why it is needed.
+
+| Area | Current behaviour and reason |
+| --- | --- |
+| Navigation | Keep the six destinations in the agreed order. Rebalance, Capital gains and Settings remain inactive while their server workflows are pending. |
+| Overview | Show the verified closing date beside portfolio value. Reserve the YTD slot, short ranges, allocation accuracy or account mix, high, drawdown and holdings for current data. Keep the chart at about three quarters width on desktop. Annual ranges and custom year ends work now. Household accounts keeps the full column layout and exports verified closing figures only. Keep cash and positions blank until they match the displayed valuation date. The insurance card shows recorded payments, cash values and returns. Coverage amounts and editing are pending. |
+| Performance | Keep the method switch, period summary, selectable vertical bars, year detail and annual table. Wrap the bars for long histories. Year selection belongs to the chart. The closed-year report ends on December 31, so YTD is unavailable. Only show TWR for supported intervals. The synthetic demo illustrates the comparison series. Private benchmarks require verified inputs. |
+| Transactions | Keep filters with Activity and the export beside its net total. Only historical contributions and withdrawals have been reconciled. Reserve the import, statement and coverage sections and disable the remaining filters. Show dashes in the trade columns on desktop and omit empty fields in the compact phone layout. |
+
+### Local workflow
+
 Use the same application, calculation code and database migrations locally and on Fly. Pick the environment in server startup configuration. A request, query string or imported database cannot change it. The [local development preview](dashboard-mockup.html?environment=local#overview) illustrates this with fictional data. Like the rest of the HTML mockup it has no real sign-in, database or network access.
 
 | Environment | Data and access | Behaviour |

@@ -707,11 +707,13 @@ with your virtual environment and run `python -m pytest tests`.
 The demo seeds a fresh in-memory database with fictional records. It cannot
 load a private snapshot. Stop the server with Ctrl+C before switching modes.
 
-This first read-only release covers closed years. Inspect year-end values and
-net contributions, select a household account, open an annual return and
-follow **See flows** to the dated cash movements. The two CSV exports follow
-the selected scope. The [design preview](docs/dashboard-mockup.html) also
-illustrates planned features beyond this release.
+This read-only release covers closed years. Inspect year-end values and
+net contributions, select a household account, switch between XIRR and TWR,
+and open an annual bar to **See flows**. The Performance CSV uses the selected
+method and account. Transactions exports the visible period and account.
+Household accounts always exports all closing balances. The demo includes
+fictional benchmarks. See the [differences from the mockup](docs/dashboard-spec.md#differences-between-the-closed-year-build-and-the-mockup)
+for the limits of the private snapshot and features still in development.
 
 **Private local view (Windows).** Run `./dev.ps1` without the demo flag.
 Startup requires both a verified snapshot and a dedicated development Google

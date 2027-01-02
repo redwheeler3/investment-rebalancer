@@ -19,6 +19,10 @@ def test_demo_cannot_switch_to_private_data():
         response = client.get("/overview?account=3&demo=false")
         assert "Demo · Fictional data" in response.text
         assert "Account growth" in response.text
+        assert "Life insurance" not in response.text
+        household = client.get("/overview").text
+        assert "Life insurance" in household and "$39,850.00" in household
+        assert "$351,500.00" in household
         assert "Household total" in response.text and "Alex · TFSA" in response.text
         assert client.get("/overview?account=99").status_code == 404
         assert client.get("/auth/google").status_code == 404
@@ -31,7 +35,34 @@ def test_demo_cannot_switch_to_private_data():
         )
         assert len(rows) == 1 and rows[0]["Amount CAD"] == "-900"
         assert client.get("/transactions?year=1990&download=true").status_code == 404
+        household_csv = client.get("/overview?account=3&download=true").text
+        assert len(list(csv.DictReader(household_csv.splitlines()))) == 4
         assert web.csv_label(" =1+1").startswith("'")
+
+
+def test_performance_method_changes_returns_and_preserves_dollar_amounts():
+    with TestClient(web.create_app(demo=True), base_url=ORIGIN) as client:
+
+        def yearly(query):
+            response = client.get("/performance?download=true&" + query)
+            return {r["Year"]: r for r in csv.DictReader(response.text.splitlines())}
+
+        personal = yearly("method=xirr")
+        portfolio = yearly("method=twr")
+        assert personal["2026"]["XIRR %"] != portfolio["2026"]["TWR %"]
+        for year, row in personal.items():
+            for key in (
+                "Net contributions CAD",
+                "Opening CAD",
+                "Closing CAD",
+                "Gain CAD",
+            ):
+                assert row[key] == portfolio[year][key]
+        assert portfolio["2020"]["TWR %"] == ""
+        assert portfolio["2020"]["Coverage"]
+        assert portfolio["2026"]["S&P 500 (CAD) %"] == "9.300000"
+        assert "S&P 500 (CAD) %" not in yearly("method=twr&account=3")["2026"]
+        assert client.get("/performance?method=bad").status_code == 422
 
 
 @pytest.fixture
